@@ -16,15 +16,15 @@ package) and Android (`com.ezoic.sdk:ezoic-ads-sdk`, via Maven Central). It expo
 ## Installation
 
 ```sh
-npm install @ezoic/react-native-sdk@1.26.0
+npm install @ezoic/react-native-sdk@1.27.0
 ```
 
 ### iOS
 
 The native `EzoicAdsSDK` binary framework, the consent core it links
 (`EzoicConsentCore`) and the built-in CMP (`EzoicCmpSDK`) are bundled inside
-this npm package (`@ezoic/react-native-sdk` 1.26.0 bundles all three at
-1.26.0), so CocoaPods does not download an `EzoicAdsSDK` pod and the CocoaPods trunk going read-only
+this npm package (`@ezoic/react-native-sdk` 1.27.0 bundles all three at
+1.27.0), so CocoaPods does not download an `EzoicAdsSDK` pod and the CocoaPods trunk going read-only
 does not affect React Native apps. `pod install` still pulls its dependencies
 `PrebidMobile`, `Google-Mobile-Ads-SDK` and `AmazonPublisherServicesSDK` from
 CocoaPods as before; no `Podfile` changes are needed when upgrading. If
@@ -613,6 +613,20 @@ an unlabelled pageview.
   - `.getNextAdTagUrl()` → `Promise<string | null>`
   - `.reportImpression({ revenueUsd? })` → `Promise<void>`
   - `.destroy()` → `Promise<void>`
+
+## Changes in 1.27.0
+
+- Native SDK: Android 1.26.0, iOS 1.27.0. Both packages are 1.27.0 and bundle
+  the iOS 1.27.0 frameworks.
+- iOS: if the user denied App Tracking Transparency, the Ezoic CMP now rejects
+  consent automatically and shows no dialog; it asks again if the user later
+  allows tracking. While tracking is denied (or restricted),
+  `presentConsentIfRequired()` and `presentConsentSettings()` (on `EzoicAds`
+  and `EzoicCmp`) resolve
+  `{ type: 'decided', decision: 'rejectAll' }` without showing anything
+  (`presentConsentIfRequired()` gives `{ type: 'alreadyDecided' }` once that
+  decision is stored), and `isPrivacyOptionsRequired()` returns `false`.
+- No API changes; nothing to change in your app. Android is unchanged.
 
 ## Changes in 1.26.0
 

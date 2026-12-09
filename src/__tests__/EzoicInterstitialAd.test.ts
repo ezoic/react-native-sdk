@@ -322,3 +322,31 @@ describe('EzoicInterstitialAd.destroy', () => {
     expect(destroyMock).not.toHaveBeenCalled();
   });
 });
+
+describe('EzoicInterstitialAd ad unit id canonical form (R2, R4)', () => {
+  it('loads "012345" as "12345" and receives iOS events reported as "12345"', async () => {
+    const ad = await EzoicInterstitialAd.load('012345');
+    expect(loadMock).toHaveBeenCalledWith('12345');
+    expect(ad.adUnitIdentifier).toBe('12345');
+    const onDismissed = jest.fn();
+    ad.setListeners({ onDismissed });
+
+    emit(INTERSTITIAL_EVENT, { adUnitIdentifier: '12345', type: 'dismissed' });
+    expect(onDismissed).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts a number', async () => {
+    const ad = await EzoicInterstitialAd.load(12345);
+    expect(loadMock).toHaveBeenCalledWith('12345');
+    ad.destroy();
+  });
+
+  it('onFailedToShow defaults a missing code to 0', async () => {
+    const ad = await EzoicInterstitialAd.load('7');
+    const onFailedToShow =
+      jest.fn<(e: { message: string; code: number }) => void>();
+    ad.setListeners({ onFailedToShow });
+    emit(INTERSTITIAL_EVENT, { adUnitIdentifier: '7', type: 'failedToShow' });
+    expect(onFailedToShow).toHaveBeenCalledWith({ message: '', code: 0 });
+  });
+});

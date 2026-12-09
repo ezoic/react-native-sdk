@@ -11,7 +11,8 @@ export interface EzoicReward {
 /** Lifecycle callbacks for a rewarded ad. All are optional. */
 export interface EzoicRewardedAdListeners {
   onShown?: () => void;
-  onFailedToShow?: (error: { message: string; code?: number }) => void;
+  /** `code` is the native `EzoicError` code; both platforms always send it. */
+  onFailedToShow?: (error: { message: string; code: number }) => void;
   onImpression?: () => void;
   onClicked?: () => void;
   onDismissed?: () => void;
@@ -55,7 +56,11 @@ const emitter = new NativeEventEmitter(NativeEzoicAds as never);
  * Rewarded ads are single-use — load a new one for the next opportunity.
  */
 export class EzoicRewardedAd {
-  /** The Ezoic ad unit identifier this ad was loaded for. */
+  /**
+   * The Ezoic ad unit identifier this ad was loaded for, in canonical form
+   * (`'012345'` and `12345` are both `'12345'`): the form both native SDKs
+   * report events with.
+   */
   readonly adUnitIdentifier: string;
 
   private listeners: EzoicRewardedAdListeners = {};
@@ -76,7 +81,9 @@ export class EzoicRewardedAd {
    * Loads a rewarded ad for the given Ezoic ad unit identifier. Resolves with
    * a ready-to-show `EzoicRewardedAd`, or rejects if no ad could be loaded.
    */
-  static async load(adUnitIdentifier: string): Promise<EzoicRewardedAd> {
+  static async load(
+    adUnitIdentifier: string | number
+  ): Promise<EzoicRewardedAd> {
     const id = coerceAdUnitId(adUnitIdentifier);
     const ad = new EzoicRewardedAd(id);
     try {
@@ -136,7 +143,7 @@ export class EzoicRewardedAd {
       case 'failedToShow':
         this.listeners.onFailedToShow?.({
           message: event.message ?? '',
-          code: event.code,
+          code: event.code ?? 0,
         });
         // Failure to show is terminal — the native ad is single-use.
         this.spent = true;

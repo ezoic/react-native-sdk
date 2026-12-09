@@ -166,3 +166,14 @@ describe('EzoicOutstreamAdView collapse', () => {
     expect(el.props.collapseOnNoFill).toBe(false);
   });
 });
+
+describe('EzoicOutstreamAdView loadInProgress (3007)', () => {
+  it('drops a 3007 report and still forwards real errors', () => {
+    const onError = jest.fn();
+    const el = EzoicOutstreamAdView({ adUnitIdentifier: '1', onError });
+    el.props.onError({ nativeEvent: { message: 'busy', code: 3007 } });
+    expect(onError).not.toHaveBeenCalled();
+    el.props.onError({ nativeEvent: { message: 'no fill', code: 1 } });
+    expect(onError).toHaveBeenCalledWith({ message: 'no fill', code: 1 });
+  });
+});

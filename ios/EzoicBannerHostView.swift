@@ -58,6 +58,8 @@ import EzoicAdsSDKBinary
   // MARK: - EzoicBannerViewDelegate
   public func bannerViewDidLoad(_ bannerView: EzoicBannerView) { hostDelegate?.bannerDidLoad() }
   public func bannerView(_ bannerView: EzoicBannerView, didFailToLoadWithError error: EzoicError) {
+    // An extra load while one runs; the running load reports its own result.
+    if error.code == ezoicLoadInProgressCode { return }
     hostDelegate?.bannerDidFail(error.localizedDescription, code: error.code)
   }
   public func bannerView(_ bannerView: EzoicBannerView, didChangeSize size: CGSize) {

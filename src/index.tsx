@@ -51,7 +51,30 @@ export const EzoicErrorCode = {
    * consent dialog and timed out. Call `EzoicAds.presentConsentIfRequired()`.
    */
   consentRequired: 5001,
+  /**
+   * `loadAd()` was called on an ad view while its previous load was still
+   * running (native `EzoicError.LoadInProgress` / `.loadInProgress`). The
+   * running load continues and reports its own result, so this is not a
+   * failure: the banner, outstream and native ad views drop it and never pass
+   * it to `onError`, collapse or tear down for it.
+   */
+  loadInProgress: 3007,
 } as const;
+
+/**
+ * Wraps an ad view's `onError` so a `loadInProgress` (3007) report, which is
+ * not a failure of the running load, never reaches the app. The native
+ * view managers drop it too; this keeps the contract if one slips through.
+ */
+function adViewErrorHandler<E extends { message: string; code: number }>(
+  onError: ((error: E) => void) | undefined
+) {
+  if (!onError) return undefined;
+  return (e: NativeSyntheticEvent<E>) => {
+    if (e.nativeEvent.code === EzoicErrorCode.loadInProgress) return;
+    onError(e.nativeEvent);
+  };
+}
 
 function presentConsent(
   call: () => Promise<unknown>
@@ -326,7 +349,7 @@ export function EzoicBannerView(props: EzoicBannerViewProps) {
       refreshIntervalSeconds={undefined}
       refreshMaxCount={undefined}
       onLoad={onLoad ? () => onLoad() : undefined}
-      onError={onError ? (e) => onError(e.nativeEvent) : undefined}
+      onError={adViewErrorHandler(onError)}
       onImpression={onImpression ? () => onImpression() : undefined}
       onAdClick={onClick ? () => onClick() : undefined}
       onOpen={onOpen ? () => onOpen() : undefined}
@@ -378,7 +401,7 @@ export function EzoicNativeAdView(props: EzoicNativeAdViewProps) {
       adUnitIdentifier={coerceAdUnitId(adUnitIdentifier)}
       adStyleJson={serializeNativeAdStyle(adStyle, processColor)}
       onLoad={onLoad ? () => onLoad() : undefined}
-      onError={onError ? (e) => onError(e.nativeEvent) : undefined}
+      onError={adViewErrorHandler(onError)}
       onImpression={onImpression ? () => onImpression() : undefined}
       onAdClick={onClick ? () => onClick() : undefined}
       onOpen={onOpen ? () => onOpen() : undefined}
@@ -442,7 +465,7 @@ export function EzoicOutstreamAdView(props: EzoicOutstreamAdViewProps) {
       adUnitIdentifier={id}
       collapseOnNoFill={collapseOnNoFill}
       onLoad={onLoad ? () => onLoad() : undefined}
-      onError={onError ? (e) => onError(e.nativeEvent) : undefined}
+      onError={adViewErrorHandler(onError)}
       onImpression={onImpression ? () => onImpression() : undefined}
       onAdClick={onClick ? () => onClick() : undefined}
       onOpen={onOpen ? () => onOpen() : undefined}

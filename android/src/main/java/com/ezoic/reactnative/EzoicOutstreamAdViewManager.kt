@@ -101,6 +101,8 @@ class EzoicOutstreamAdViewManager(private val ctx: ReactApplicationContext) :
 
       override fun onOutstreamLoadFailed(adView: EzoicOutstreamAdView, error: EzoicError) {
         if (view.disposed || view.loadGeneration != generation) return
+        // An extra load while one runs; the running load reports its own result.
+        if (error.code == LOAD_IN_PROGRESS_CODE) return
         emit(view, "topError", errorMap(error.message, error.code))
       }
 

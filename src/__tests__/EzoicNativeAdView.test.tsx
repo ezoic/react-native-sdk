@@ -114,3 +114,14 @@ describe('EzoicNativeAdView adStyle', () => {
     expect(el.props.adStyleJson).toBe('');
   });
 });
+
+describe('EzoicNativeAdView loadInProgress (3007)', () => {
+  it('drops a 3007 report and still forwards real errors', () => {
+    const onError = jest.fn();
+    const el = EzoicNativeAdView({ adUnitIdentifier: '1', onError });
+    el.props.onError({ nativeEvent: { message: 'busy', code: 3007 } });
+    expect(onError).not.toHaveBeenCalled();
+    el.props.onError({ nativeEvent: { message: 'no fill', code: 1 } });
+    expect(onError).toHaveBeenCalledWith({ message: 'no fill', code: 1 });
+  });
+});

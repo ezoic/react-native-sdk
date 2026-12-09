@@ -198,3 +198,25 @@ describe('EzoicBannerView adUnitIdentifier (R2, R4)', () => {
     ).toBe('12345');
   });
 });
+
+describe('EzoicBannerView loadInProgress (3007)', () => {
+  it('a 3007 report is no event: no onError, no collapse; the running load still lands', () => {
+    const onError = jest.fn();
+    let el = EzoicBannerView({
+      adUnitIdentifier: '1',
+      size: '300x250',
+      onError,
+    });
+    el.props.onError({ nativeEvent: { message: 'busy', code: 3007 } });
+    expect(onError).not.toHaveBeenCalled();
+    el = EzoicBannerView({ adUnitIdentifier: '1', size: '300x250', onError });
+    expect(el.props.style).toEqual([undefined, { height: 250 }]);
+
+    el.props.onSizeChange({ nativeEvent: { width: 320, height: 100 } });
+    el = EzoicBannerView({ adUnitIdentifier: '1', size: '300x250', onError });
+    expect(el.props.style).toEqual([undefined, { height: 100 }]);
+
+    el.props.onError({ nativeEvent: { message: 'no fill', code: 1 } });
+    expect(onError).toHaveBeenCalledWith({ message: 'no fill', code: 1 });
+  });
+});

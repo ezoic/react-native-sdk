@@ -64,6 +64,8 @@ import EzoicAdsSDKBinary
         self.render(ad)
         self.hostDelegate?.nativeAdDidLoad()
       case .failure(let error):
+        // Not a failure of this load (see ezoicLoadInProgressCode).
+        if error.code == ezoicLoadInProgressCode { return }
         self.hostDelegate?.nativeAdDidFail(error.localizedDescription, code: error.code)
       }
     }

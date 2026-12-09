@@ -103,8 +103,11 @@ class EzoicBannerViewManager(private val ctx: ReactApplicationContext) :
     // change (resetForReload) must not emit for the container's new banner.
     banner.listener = object : EzoicBannerViewListener {
       override fun onBannerLoaded(b: EzoicBannerView) = emitFor(view, banner, "topLoad", Arguments.createMap())
-      override fun onBannerLoadFailed(b: EzoicBannerView, error: EzoicError) =
+      override fun onBannerLoadFailed(b: EzoicBannerView, error: EzoicError) {
+        // An extra load while one runs; the running load reports its own result.
+        if (error.code == LOAD_IN_PROGRESS_CODE) return
         emitFor(view, banner, "topError", errorMap(error.message, error.code))
+      }
       override fun onBannerImpression(b: EzoicBannerView) = emitFor(view, banner, "topImpression", Arguments.createMap())
       override fun onBannerClicked(b: EzoicBannerView) = emitFor(view, banner, "topAdClick", Arguments.createMap())
       override fun onBannerOpened(b: EzoicBannerView) = emitFor(view, banner, "topOpen", Arguments.createMap())

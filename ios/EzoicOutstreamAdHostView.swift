@@ -69,6 +69,8 @@ import EzoicAdsSDKBinary
     hostDelegate?.outstreamAdDidLoad()
   }
   public func outstreamView(_ outstreamView: EzoicOutstreamAdView, didFailToLoadWithError error: EzoicError) {
+    // An extra load while one runs; the running load reports its own result.
+    if error.code == ezoicLoadInProgressCode { return }
     hostDelegate?.outstreamAdDidFail(error.localizedDescription, code: error.code)
   }
   public func outstreamView(_ outstreamView: EzoicOutstreamAdView, didChangeSize size: CGSize) {

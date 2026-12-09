@@ -609,6 +609,7 @@ an unlabelled pageview.
 - `EzoicAds.isBuiltInCmpIncluded()` → `Promise<boolean>` (1.24.0)
 - `EzoicAds.setAppContent({ language?, genre? }?)` → `void` (1.22.2)
 - `EzoicErrorCode.consentRequired` = `5001`
+- `EzoicErrorCode.loadInProgress` = `3007` (native only: the ad views drop it, see [Changes in 1.28.0](#changes-in-1280))
 - `<EzoicBannerView adUnitIdentifier size style collapseOnNoFill onSizeChange onLoad onError onImpression onClick onOpen onClose />` (`adUnitIdentifier`: `string | number`)
 - `<EzoicNativeAdView adUnitIdentifier onLoad onError onImpression onClick onOpen onClose />`
 - `<EzoicOutstreamAdView adUnitIdentifier collapseOnNoFill onSizeChange onLoad onError onImpression onClick onOpen onClose />`
@@ -643,6 +644,21 @@ an unlabelled pageview.
   platforms always send it.
 - The npm package no longer lists `cpp` and `react-native.config.js` in
   `files`; neither exists. The tarball contents are unchanged.
+- New `EzoicErrorCode.loadInProgress` (`3007`). Native SDK 1.28.0 answers a
+  second load of an ad view whose previous load is still running with a load
+  failure carrying 3007; the first load still reports its own result. The
+  banner, native and outstream views drop it: it never reaches `onError`, and
+  the view neither collapses nor tears down. Instream is unchanged: an
+  overlapping `EzoicInstreamAd.load()` is already rejected ("already loading")
+  before it reaches native.
+- iOS: the privacy manifests of the native frameworks now reach your app's
+  privacy report. From native SDK 1.28.0 each static framework (`EzoicAdsSDK`,
+  `EzoicCmpSDK`, `EzoicConsentCore`) ships a `PrivacyInfo.xcprivacy`, but
+  CocoaPods copies no files out of a static vendored framework, so both pods
+  package each manifest as a resource bundle (`EzoicAdsSDKPrivacyInfo.bundle`,
+  `EzoicCmpSDKPrivacyInfo.bundle`, `EzoicConsentCorePrivacyInfo.bundle`), the
+  way Google Mobile Ads does. Frameworks without a manifest (iOS 1.27.0) get
+  no bundle.
 
 ## Changes in 1.27.0
 

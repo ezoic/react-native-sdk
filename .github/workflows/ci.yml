@@ -76,21 +76,38 @@ jobs:
   # the app binary for EZBuiltInCmpProvider (the ads binary finds it by name at
   # runtime, so a missing link reference would otherwise go unnoticed) and,
   # without the CMP, for any EzoicCmpSDKBinary symbol or framework.
+  # Meta Audience Network is checked the same way: with Meta (default) the
+  # app must define Google's Meta adapter class (iOS: the
+  # GADMediationAdapterFacebook class in the app binary, which GMA creates by
+  # name only; Android: FacebookMediationAdapter in the dex), and with
+  # include-meta false (iOS: `"ezoic": { "includeMeta": false }`; Android: the
+  # README's Gradle exclude) it must not.
   smoke:
-    name: smoke (${{ matrix.variant }}, ${{ matrix.platform }}, includeCmp=${{ matrix.include-cmp }})
+    name: smoke (${{ matrix.variant }}, ${{ matrix.platform }}, includeCmp=${{ matrix.include-cmp }}, includeMeta=${{ matrix.include-meta }})
     strategy:
       fail-fast: false
       matrix:
         variant: [ads]
         platform: [android, ios]
         include-cmp: ['true', 'false']
-        # Both packages: the ads pod takes core and CMP from the CMP pod and
-        # still compiles its provider reference; exactly one
-        # EZBuiltInCmpProvider must end up in the app.
+        include-meta: ['true']
         include:
+          # Both packages: the ads pod takes core and CMP from the CMP pod and
+          # still compiles its provider reference; exactly one
+          # EZBuiltInCmpProvider must end up in the app.
           - variant: both
             platform: ios
             include-cmp: 'true'
+            include-meta: 'true'
+          # Without Meta (apps aimed primarily at children under 13).
+          - variant: ads
+            platform: android
+            include-cmp: 'true'
+            include-meta: 'false'
+          - variant: ads
+            platform: ios
+            include-cmp: 'true'
+            include-meta: 'false'
     runs-on: ${{ matrix.platform == 'ios' && 'macos-26' || 'ubuntu-latest' }}
     timeout-minutes: 60
     permissions:
@@ -120,4 +137,5 @@ jobs:
       - name: Build the smoke app
         env:
           EZOIC_SMOKE_INCLUDE_CMP: ${{ matrix.include-cmp }}
+          EZOIC_SMOKE_INCLUDE_META: ${{ matrix.include-meta }}
         run: scripts/smoke-app.sh ${{ matrix.variant }} "$RUNNER_TEMP/smoke" ${{ matrix.platform }}

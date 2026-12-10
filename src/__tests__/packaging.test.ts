@@ -60,6 +60,22 @@ describe('package pins', () => {
     }
   );
 
+  // The podspec adds every podDependencies entry unconditionally and the Meta
+  // pods only without `"ezoic": { "includeMeta": false }`, so the Meta adapter
+  // must stay out of podDependencies. Exact: the dist Package.swift pins
+  // googleads-mobile-ios-mediation-meta exactly (tag 6.21.100 = 6.21.1.0).
+  it("pins Google's Meta adapter exactly, apart from the unconditional pods", () => {
+    const { podDependencies, metaPodDependencies } = ads.ezoic.iosSdk;
+    expect(metaPodDependencies).toEqual({
+      GoogleMobileAdsMediationFacebook:
+        expect.stringMatching(/^\d+\.\d+\.\d+\.\d+$/),
+    });
+    for (const name of Object.keys(metaPodDependencies)) {
+      expect(podDependencies).not.toHaveProperty(name);
+    }
+    expect(cmp.ezoic.iosSdk.metaPodDependencies).toBeUndefined();
+  });
+
   it('pins the same native Android SDK release in both packages', () => {
     const version = (gradle: string, artifact: string) =>
       new RegExp(`"com\\.ezoic\\.sdk:${artifact}:([^"]+)"`).exec(gradle)?.[1];

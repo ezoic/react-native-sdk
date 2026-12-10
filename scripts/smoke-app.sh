@@ -12,7 +12,9 @@
 # holds the tarballs, the app and the iOS DerivedData. After each build it
 # prints which native CMP copies ended up in the app and fails unless the CMP
 # is in the app exactly when expected: always with the CMP package, and with
-# the ads package alone unless EZOIC_SMOKE_INCLUDE_CMP=false.
+# the ads package alone unless EZOIC_SMOKE_INCLUDE_CMP=false. It also checks
+# that Google's Meta Audience Network adapter is in the app exactly when
+# expected: with the ads package unless EZOIC_SMOKE_INCLUDE_META=false.
 #
 # Environment:
 #   EZOIC_IOS_SDK_ZIP_DIR=<dir>   passed to scripts/fetch-ios-sdk.js while packing
@@ -24,6 +26,11 @@
 #   EZOIC_SMOKE_INCLUDE_CMP=false set `"ezoic": { "includeCmp": false }` in the
 #                                 app's package.json (the built-in CMP removal
 #                                 flag); otherwise the key is left out
+#   EZOIC_SMOKE_INCLUDE_META=false leave Meta Audience Network out: iOS sets
+#                                 `"ezoic": { "includeMeta": false }` in the
+#                                 app's package.json, Android adds the README's
+#                                 Gradle exclude of com.google.ads.mediation:facebook
+#                                 to android/app/build.gradle; otherwise neither
 #   USE_FRAMEWORKS=static|dynamic Podfile linkage; defaults to static whenever the
 #                                 ads package is installed (it requires it)
 set -euo pipefail
@@ -60,6 +67,16 @@ esac
 expect_cmp=true
 if [ "$variant" = ads ] && [ "$include_cmp_flag" = false ]; then expect_cmp=false; fi
 
+include_meta_flag="${EZOIC_SMOKE_INCLUDE_META:-true}"
+case "$include_meta_flag" in true | false) ;; *)
+  echo "EZOIC_SMOKE_INCLUDE_META must be true or false" >&2
+  exit 2
+  ;;
+esac
+# Meta comes with the ads package only.
+expect_meta=false
+if [ "$variant" != cmp ] && [ "$include_meta_flag" = true ]; then expect_meta=true; fi
+
 log "Packing ($variant)"
 rm -rf "$pkgs" && mkdir -p "$pkgs"
 tarballs=()
@@ -83,15 +100,17 @@ cd "$app"
 npm uninstall --silent @ezoic/react-native-sdk @ezoic/react-native-cmp-sdk >/dev/null 2>&1 || true
 npm install --silent --legacy-peer-deps "${tarballs[@]}"
 
-log "App package.json: includeCmp=$include_cmp_flag (CMP expected in the app: $expect_cmp)"
-INCLUDE_CMP="$include_cmp_flag" node -e '
+log "App package.json: includeCmp=$include_cmp_flag includeMeta=$include_meta_flag (CMP expected in the app: $expect_cmp, Meta: $expect_meta)"
+INCLUDE_CMP="$include_cmp_flag" INCLUDE_META="$include_meta_flag" node -e '
 const fs = require("fs");
 const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
-if (process.env.INCLUDE_CMP === "false") {
-  pkg.ezoic = { ...(pkg.ezoic || {}), includeCmp: false };
-} else if (pkg.ezoic) {
-  delete pkg.ezoic.includeCmp;
-  if (Object.keys(pkg.ezoic).length === 0) delete pkg.ezoic;
+for (const [key, env] of [["includeCmp", "INCLUDE_CMP"], ["includeMeta", "INCLUDE_META"]]) {
+  if (process.env[env] === "false") {
+    pkg.ezoic = { ...(pkg.ezoic || {}), [key]: false };
+  } else if (pkg.ezoic) {
+    delete pkg.ezoic[key];
+    if (Object.keys(pkg.ezoic).length === 0) delete pkg.ezoic;
+  }
 }
 fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
 '
@@ -150,21 +169,42 @@ build_android() {
     printf '\nallprojects {\n    repositories {\n        mavenLocal()\n    }\n}\n' >> "$gradle"
   fi
   rm -f "$gradle.bak"
+  # Android has no includeMeta flag: an app leaves Meta out with the Gradle
+  # exclude from the README, added here between markers (removed on reuse).
+  local app_gradle=android/app/build.gradle
+  sed -i.bak '/^\/\/ ezoic-smoke-meta-begin$/,/^\/\/ ezoic-smoke-meta-end$/d' "$app_gradle"
+  rm -f "$app_gradle.bak"
+  if [ "$include_meta_flag" = false ]; then
+    cat >> "$app_gradle" <<'GRADLE'
+// ezoic-smoke-meta-begin
+configurations.configureEach {
+    exclude group: "com.google.ads.mediation", module: "facebook"
+}
+// ezoic-smoke-meta-end
+GRADLE
+  fi
   (cd android && ./gradlew --quiet assembleDebug)
   log "Android: Ezoic dependencies of the app"
   (cd android && ./gradlew --quiet :app:dependencies --configuration debugRuntimeClasspath) |
-    grep -E 'ezoic' || true
-  log "Android: EzoicCmp class definitions in the APK"
-  local apk dex dexdump count=0
+    grep -E 'ezoic|mediation:facebook' || true
+  log "Android: EzoicCmp and Meta adapter class definitions in the APK"
+  local apk dex dexdump count=0 meta=0 descriptors
   apk="$(ls android/app/build/outputs/apk/debug/*.apk | head -1)"
   dexdump="$(ls -d "${ANDROID_HOME:?set ANDROID_HOME}"/build-tools/*/ | tail -1)dexdump"
   dex="$(mktemp -d)"
   unzip -q -o "$apk" 'classes*.dex' -d "$dex"
   for f in "$dex"/*.dex; do
-    count=$((count + $("$dexdump" "$f" 2>/dev/null | grep -c "Class descriptor  : 'Lcom/ezoic/ads/sdk/privacy/cmp/EzoicCmp;'" || true)))
+    descriptors="$("$dexdump" "$f" 2>/dev/null | grep "Class descriptor  : " || true)"
+    count=$((count + $(grep -c "'Lcom/ezoic/ads/sdk/privacy/cmp/EzoicCmp;'" <<< "$descriptors" || true)))
+    meta=$((meta + $(grep -c "'Lcom/google/ads/mediation/facebook/FacebookMediationAdapter;'" <<< "$descriptors" || true)))
   done
   rm -rf "$dex"
-  echo "$apk: $count"
+  echo "$apk: EzoicCmp $count, FacebookMediationAdapter $meta"
+  if [ "$expect_meta" = true ]; then
+    [ "$meta" -eq 1 ] || fail "expected one FacebookMediationAdapter class in the APK, found $meta"
+  else
+    [ "$meta" -eq 0 ] || fail "Meta excluded, but the APK has $meta FacebookMediationAdapter classes"
+  fi
   if [ "$expect_cmp" = true ]; then
     [ "$count" -eq 1 ] || fail "expected one EzoicCmp class in the APK, found $count"
   else
@@ -214,6 +254,31 @@ build_ios() {
     [ -z "$(find "$dd/Build/Products" -type d -name 'EzoicCmpSDKBinary.framework')" ] ||
       fail "includeCmp=false, but EzoicCmpSDKBinary.framework is in the build"
   fi
+  # Google Mobile Ads creates the Meta adapter by class name only, so a missing
+  # link reference would also fail silently. The app's -ObjC (CocoaPods' default)
+  # loads the adapter anyway, so also check the pod's own reference to it. The
+  # adapter is static; FBAudienceNetwork is a dynamic framework in the app.
+  local products="$dd/Build/Products/Debug-iphonesimulator"
+  local pod_binary="$products/EzoicReactNativeSdk/EzoicReactNativeSdk.framework/EzoicReactNativeSdk"
+  local adapter adapter_refs fb_framework meta_pod
+  adapter="$(nm -U "$binary" | grep -c ' _OBJC_CLASS_\$_GADMediationAdapterFacebook$' || true)"
+  adapter_refs="$(nm -u "$pod_binary" | grep -c '_OBJC_CLASS_\$_GADMediationAdapterFacebook$' || true)"
+  fb_framework="$(find "$products/EzoicSmoke.app" -type d -name 'FBAudienceNetwork.framework' | wc -l | tr -d ' ')"
+  meta_pod="$(grep -c '^  - GoogleMobileAdsMediationFacebook ' ios/Podfile.lock || true)"
+  echo "GADMediationAdapterFacebook class definitions in the app binary: $adapter"
+  echo "GADMediationAdapterFacebook references in the EzoicReactNativeSdk pod: $adapter_refs"
+  echo "FBAudienceNetwork.framework in the app: $fb_framework"
+  echo "GoogleMobileAdsMediationFacebook in Podfile.lock: $meta_pod"
+  if [ "$expect_meta" = true ]; then
+    [ "$adapter" -eq 1 ] || fail "expected GADMediationAdapterFacebook in the app binary, found $adapter"
+    [ "$adapter_refs" -ge 1 ] || fail "the EzoicReactNativeSdk pod does not reference GADMediationAdapterFacebook"
+    [ "$fb_framework" -eq 1 ] || fail "expected FBAudienceNetwork.framework in the app, found $fb_framework"
+  else
+    [ "$adapter" -eq 0 ] || fail "Meta excluded, but the app binary defines GADMediationAdapterFacebook"
+    [ "$adapter_refs" -eq 0 ] || fail "Meta excluded, but the EzoicReactNativeSdk pod references GADMediationAdapterFacebook"
+    [ "$fb_framework" -eq 0 ] || fail "Meta excluded, but FBAudienceNetwork.framework is in the app"
+    [ "$meta_pod" -eq 0 ] || fail "Meta excluded, but Podfile.lock has GoogleMobileAdsMediationFacebook"
+  fi
 }
 
 for platform in $platforms; do
@@ -223,4 +288,4 @@ for platform in $platforms; do
     *) echo "unknown platform $platform" >&2; exit 2 ;;
   esac
 done
-log "Done: $variant, includeCmp=$include_cmp_flag ($platforms)"
+log "Done: $variant, includeCmp=$include_cmp_flag, includeMeta=$include_meta_flag ($platforms)"

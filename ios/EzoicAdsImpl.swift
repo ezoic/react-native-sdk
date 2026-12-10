@@ -25,6 +25,11 @@ let ezoicLoadInProgressCode = 3007
     // global here makes the linker load ios/EzoicCmpLink.swift and the CMP.
     _ = _ezoicBuiltInCmpProviderClass
     #endif
+    #if EZOIC_INCLUDE_META
+    // Same for ios/EzoicMetaLink.swift and Google's Meta adapter, which Google
+    // Mobile Ads creates by class name only.
+    _ = _ezoicMetaAdapterClass
+    #endif
     super.init()
   }
 

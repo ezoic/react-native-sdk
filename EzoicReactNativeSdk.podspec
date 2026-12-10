@@ -51,6 +51,13 @@ if !include_cmp && uses_cmp_pod
   include_cmp = true
 end
 
+# `"ezoic": { "includeMeta": false }` in the app's package.json leaves Meta
+# Audience Network out: no GoogleMobileAdsMediationFacebook pod (Google's Meta
+# adapter, which brings FBAudienceNetwork), no reference to it. Absent or true
+# includes it. Apps whose primary audience is children under 13 must set it
+# (Meta's COPPA policy).
+include_meta = ezoic_settings["includeMeta"] != false
+
 vendored = if uses_cmp_pod
   [ads_framework]
 elsif include_cmp
@@ -103,11 +110,17 @@ Pod::Spec.new do |s|
 
   # The ads binary finds the built-in CMP at runtime by its Objective-C class
   # name and never references it, so a static link would leave the CMP out.
-  # ios/EzoicCmpLink.swift references it, compiled only with this condition
-  # (set before install_modules_dependencies, which merges into this hash).
-  if include_cmp
+  # ios/EzoicCmpLink.swift references it, compiled only with EZOIC_INCLUDE_CMP.
+  # Google Mobile Ads likewise creates the Meta adapter by class name only;
+  # ios/EzoicMetaLink.swift references it, compiled only with
+  # EZOIC_INCLUDE_META. Set before install_modules_dependencies, which merges
+  # into this hash.
+  conditions = []
+  conditions << "EZOIC_INCLUDE_CMP" if include_cmp
+  conditions << "EZOIC_INCLUDE_META" if include_meta
+  unless conditions.empty?
     s.pod_target_xcconfig = {
-      "SWIFT_ACTIVE_COMPILATION_CONDITIONS" => "$(inherited) EZOIC_INCLUDE_CMP"
+      "SWIFT_ACTIVE_COMPILATION_CONDITIONS" => "$(inherited) #{conditions.join(" ")}"
     }
   end
 
@@ -134,6 +147,15 @@ Pod::Spec.new do |s|
   # the bundled binary was built against (PrebidMobile's Swift ABI is exact).
   ios_sdk["podDependencies"].each do |name, requirement|
     s.dependency name, requirement
+  end
+  # Meta Audience Network (GAM SDK Bidding): Google's Meta mediation adapter
+  # and, through it, FBAudienceNetwork, from `ezoic.iosSdk.metaPodDependencies`
+  # (the versions the dist Package.swift pins). The `-cocoapods` ads binary
+  # never links the adapter, so this pod adds it, unless the app opts out.
+  if include_meta
+    ios_sdk["metaPodDependencies"].each do |name, requirement|
+      s.dependency name, requirement
+    end
   end
   s.swift_version = "5.9"
 end

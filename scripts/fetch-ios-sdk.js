@@ -51,7 +51,8 @@ function readPins(packageDir) {
   const pkg = JSON.parse(
     fs.readFileSync(path.join(packageDir, 'package.json'), 'utf8')
   );
-  const { version, sha256, podDependencies } = pkg.ezoic.iosSdk;
+  const { version, sha256, podDependencies, metaPodDependencies } =
+    pkg.ezoic.iosSdk;
   if (!sha256 || typeof sha256 !== 'object' || Array.isArray(sha256)) {
     throw new Error(
       'package.json ezoic.iosSdk.sha256 must map each framework to its SHA-256'
@@ -61,7 +62,13 @@ function readPins(packageDir) {
     name,
     sha256: sha,
   }));
-  return { version, frameworks, podDependencies: podDependencies || {} };
+  return {
+    version,
+    frameworks,
+    podDependencies: podDependencies || {},
+    // Added by the ads podspec only while the app includes Meta.
+    metaPodDependencies: metaPodDependencies || {},
+  };
 }
 
 function missingSlices(dir, framework) {

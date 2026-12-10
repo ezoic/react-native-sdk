@@ -158,8 +158,11 @@ describe('@ezoic/react-native-sdk without the built-in CMP', () => {
     expect(podspec).toMatch(
       /include_cmp = ezoic_settings\["includeCmp"\] != false/
     );
+    expect(podspec).toContain(
+      'conditions << "EZOIC_INCLUDE_CMP" if include_cmp'
+    );
     expect(podspec).toMatch(
-      /if include_cmp\n\s+s\.pod_target_xcconfig = \{\n\s+"SWIFT_ACTIVE_COMPILATION_CONDITIONS" => "\$\(inherited\) EZOIC_INCLUDE_CMP"/
+      /unless conditions\.empty\?\n\s+s\.pod_target_xcconfig = \{\n\s+"SWIFT_ACTIVE_COMPILATION_CONDITIONS" => "\$\(inherited\) #\{conditions\.join\(" "\)\}"/
     );
     expect(podspec).toContain('[core_framework, ads_framework, cmp_framework]');
     expect(podspec).toContain('[core_framework, ads_framework]');
@@ -172,6 +175,59 @@ describe('@ezoic/react-native-sdk without the built-in CMP', () => {
     );
     expect(gradle).toMatch(
       /implementation\("com\.ezoic\.sdk:ezoic-ads-sdk:[^"]+"\) \{\n\s+if \(!ezoicIncludeCmp\) \{\n\s+exclude group: "com\.ezoic\.sdk", module: "ezoic-cmp-sdk"/
+    );
+  });
+});
+
+// Meta Audience Network: Google Mobile Ads creates Google's Meta adapter by
+// class name only, and the `-cocoapods` ads binary never links it, so the pod
+// adds the adapter pod and a reference to its class unless the app's
+// package.json sets `"ezoic": { "includeMeta": false }`. Without it the ads
+// bridge must still compile.
+describe('@ezoic/react-native-sdk and Meta Audience Network', () => {
+  const swiftFiles = readdirSync(join(root, 'ios')).filter((f) =>
+    f.endsWith('.swift')
+  );
+
+  it.each(swiftFiles)(
+    '%s imports the Meta adapter only under EZOIC_INCLUDE_META',
+    (file) => {
+      let depth = 0;
+      let guarded = 0;
+      for (const line of read('ios', file).split('\n')) {
+        const trimmed = line.trim();
+        if (trimmed.startsWith('#if')) {
+          depth++;
+          if (trimmed === '#if EZOIC_INCLUDE_META') guarded = depth;
+        } else if (trimmed.startsWith('#endif')) {
+          if (guarded === depth) guarded = 0;
+          depth--;
+        } else if (/^import (MetaAdapter|FBAudienceNetwork)$/.test(trimmed)) {
+          expect(guarded).toBeGreaterThan(0);
+        }
+      }
+    }
+  );
+
+  it('references the adapter class when included, so a static link keeps it', () => {
+    expect(read('ios', 'EzoicMetaLink.swift')).toMatch(
+      /#if EZOIC_INCLUDE_META\nimport MetaAdapter\n[\s\S]*public let _ezoicMetaAdapterClass: AnyClass = GADMediationAdapterFacebook\.self\n#endif/
+    );
+    expect(read('ios', 'EzoicAdsImpl.swift')).toMatch(
+      /#if EZOIC_INCLUDE_META\s+(\/\/[^\n]*\n\s+)*_ = _ezoicMetaAdapterClass\s+#endif/
+    );
+  });
+
+  it('sets EZOIC_INCLUDE_META and adds the Meta pods only when included', () => {
+    const podspec = read('EzoicReactNativeSdk.podspec');
+    expect(podspec).toMatch(
+      /include_meta = ezoic_settings\["includeMeta"\] != false/
+    );
+    expect(podspec).toContain(
+      'conditions << "EZOIC_INCLUDE_META" if include_meta'
+    );
+    expect(podspec).toMatch(
+      /if include_meta\n\s+ios_sdk\["metaPodDependencies"\]\.each do \|name, requirement\|\n\s+s\.dependency name, requirement/
     );
   });
 });

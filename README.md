@@ -16,18 +16,21 @@ package) and Android (`com.ezoic.sdk:ezoic-ads-sdk`, via Maven Central). It expo
 ## Installation
 
 ```sh
-npm install @ezoic/react-native-sdk@1.28.1
+npm install @ezoic/react-native-sdk@1.29.0
 ```
 
 ### iOS
 
 The native `EzoicAdsSDK` binary framework, the consent core it links
 (`EzoicConsentCore`) and the built-in CMP (`EzoicCmpSDK`) are bundled inside
-this npm package (`@ezoic/react-native-sdk` 1.28.1 bundles all three at
-1.28.1), so CocoaPods does not download an `EzoicAdsSDK` pod and the CocoaPods trunk going read-only
+this npm package (`@ezoic/react-native-sdk` 1.29.0 bundles all three at
+1.29.0), so CocoaPods does not download an `EzoicAdsSDK` pod and the CocoaPods trunk going read-only
 does not affect React Native apps. `pod install` still pulls its dependencies
 `PrebidMobile`, `Google-Mobile-Ads-SDK` and `AmazonPublisherServicesSDK` from
-CocoaPods as before; no `Podfile` changes are needed when upgrading. If
+CocoaPods as before, plus, from 1.29.0, Google's Meta adapter
+`GoogleMobileAdsMediationFacebook` (and `FBAudienceNetwork`) unless you
+[leave Meta out](#leaving-meta-out); no `Podfile` changes are needed when
+upgrading. If
 `pod install` reports that it could not find compatible versions for
 `AmazonPublisherServicesSDK` (your `Podfile.lock` still pins the previous
 version), run `pod update AmazonPublisherServicesSDK` once.
@@ -58,20 +61,24 @@ and the SKAdNetwork IDs to `ios/<YourApp>/Info.plist`; see
 `SKAdNetworkItems` needs every ID in Ezoic's combined list,
 [docs.ezoic.com/skadnetworkids.xml](https://docs.ezoic.com/skadnetworkids.xml),
 not just Google's: Apple reads these only from the app's `Info.plist`, and
-buyers whose ID is missing (Amazon, InMobi, Magnite, PubMatic and other
-non-Google buyers) can't use SKAdNetwork attribution. With `debugEnabled: true`,
-`initialize` logs a warning when `Info.plist` has no `SKAdNetworkItems`, is
-missing Google's `cstr6suwn9.skadnetwork` or InMobi's `wzmmz9fp6w.skadnetwork`,
-or lists an identifier with uppercase letters (Apple ignores those).
+buyers whose ID is missing (Amazon, InMobi, Meta, Magnite, PubMatic and other
+non-Google buyers) can't use SKAdNetwork attribution. From 1.29.0 that includes
+Meta's `v9wttpbfk9.skadnetwork` and `n38lu8286q.skadnetwork` (see
+[Meta Audience Network](#meta-audience-network-gam-sdk-bidding)). With
+`debugEnabled: true`, `initialize` logs a warning when `Info.plist` has no
+`SKAdNetworkItems`, is missing Google's `cstr6suwn9.skadnetwork`, InMobi's
+`wzmmz9fp6w.skadnetwork` or either of Meta's IDs, or lists an identifier with
+uppercase letters (Apple ignores those).
 
 ### Android
 
-The package depends on `com.ezoic.sdk:ezoic-ads-sdk` 1.28.1 from Maven Central,
+The package depends on `com.ezoic.sdk:ezoic-ads-sdk` 1.29.0 from Maven Central,
 which brings in the consent core (`com.ezoic.sdk:ezoic-consent-core`), the
 Ezoic CMP (`com.ezoic.sdk:ezoic-cmp-sdk`, unless
 [removed](#removing-the-built-in-cmp)), Google Mobile Ads (`play-services-ads`) 25.5.0 and Google's
-InMobi mediation adapter (InMobi bids in Google Ad Manager auctions; nothing to
-configure). The wrapper's Kotlin compiles against Google Mobile Ads 25.5.0, so
+InMobi and Meta mediation adapters (InMobi and
+[Meta](#meta-audience-network-gam-sdk-bidding) bid in Google Ad Manager
+auctions; nothing to configure). The wrapper's Kotlin compiles against Google Mobile Ads 25.5.0, so
 the app's Kotlin Gradle plugin must be 2.2 or newer. React Native 0.87+
 templates already use Kotlin 2.2. On React Native 0.86 and earlier (Kotlin
 2.1.20) the build fails with "Module was compiled with an incompatible version
@@ -297,6 +304,95 @@ argument to clear it. It can be called before `initialize`.
 ```tsx
 EzoicAds.setAppContent({ language: 'en', genre: 'News' });
 ```
+
+## Meta Audience Network (GAM SDK Bidding)
+
+From 1.29.0 Meta Audience Network bids for your banner, interstitial, rewarded
+and native inventory in Ezoic's Google Ad Manager auctions (GAM SDK Bidding),
+through Google's Meta mediation adapter. It is on by default. There is nothing
+to configure: your app needs no Meta account, placement IDs or code, because
+Ezoic maps Meta's placements to your ad units in Google Ad Manager, and Meta
+stays dormant until those mappings exist. Meta's impressions report as Google
+Ad Manager impressions.
+
+- **What it adds:**
+  - **Android:** `com.google.ads.mediation:facebook:6.21.0.3` (Meta Audience
+    Network SDK 6.21.0), which `com.ezoic.sdk:ezoic-ads-sdk` 1.29.0 brings in
+    transitively. A minified release APK grows by about 2.4 MB. The merged
+    manifest gains Meta's `com.facebook.ads.AudienceNetworkActivity`, its
+    `AudienceNetworkContentProvider` and a `<queries>` entry for
+    `com.facebook.katana`.
+  - **iOS:** the pod depends on `GoogleMobileAdsMediationFacebook` 6.21.1.0
+    (exactly; it brings `FBAudienceNetwork` 6.21.1 and needs
+    `Google-Mobile-Ads-SDK ~> 13.0`, which this package already requires).
+    The adapter is static and links into your app: Google Mobile Ads creates
+    it by class name only, so the pod references the class
+    (`GADMediationAdapterFacebook`) to link it; no `-ObjC` is needed. The
+    `FBAudienceNetwork` pod is a dynamic framework, which CocoaPods embeds in
+    the app (`Frameworks/FBAudienceNetwork.framework`): its arm64 binary is
+    about 7 MB installed, about 2.2 MB compressed. If your app adds Google's
+    Meta adapter or `FBAudienceNetwork` itself, use the same versions.
+    `FBAudienceNetwork` ships its own privacy manifest; include Meta in your
+    App Store privacy answers.
+- **SKAdNetwork (iOS):** add Meta's `v9wttpbfk9.skadnetwork` and
+  `n38lu8286q.skadnetwork` to `SKAdNetworkItems`. Both are in
+  [docs.ezoic.com/skadnetworkids.xml](https://docs.ezoic.com/skadnetworkids.xml);
+  with `debugEnabled: true`, `initialize` warns when either is missing.
+- **Children under 13:** Meta does not allow its SDK in apps whose primary
+  audience is children under 13, or ad requests for users an age gate
+  identifies as under 13
+  ([Meta's COPPA guidance](https://developers.facebook.com/docs/audience-network/optimization/best-practices/coppa)).
+  **Such apps must [leave Meta out](#leaving-meta-out) on both platforms.**
+  For other apps, `subjectToCOPPA: true` (or
+  `EzoicAds.setSubjectToCOPPA(true)`) also sets Meta's mixed-audience flag,
+  and Meta then serves no ads to users in the United States.
+- **Consent:** Meta is not on the IAB Global Vendor List. Google's Additional
+  Consent provider 89 covers it, which the built-in CMP writes to
+  `IABTCF_AddtlConsent` when it is in your domain's AC provider list (with
+  your own CMP, make sure it writes that key and lists provider 89). After a
+  US privacy opt-out the native SDK turns on Meta's Limited Data Use before
+  each Google Ad Manager request, and turns it off when the opt-out is gone.
+  On iOS 15 and 16 it also passes the App Tracking Transparency status to
+  Meta; don't set it yourself. If your app sets Meta's mixed-audience flag or
+  Limited Data Use itself (`AdSettings` / `FBAdSettings`), set them again after
+  changing COPPA or consent: Meta keeps one value for each, so the SDK clearing
+  its own setting clears yours too.
+
+### Leaving Meta out
+
+Each platform has its own switch; set both. Without Meta the app still builds
+and no Meta or Google Meta adapter code is in it.
+
+**iOS:** add this to your **app's** `package.json` (next to its
+`dependencies`, like [`includeCmp`](#removing-the-built-in-cmp)), then run
+`cd ios && pod install`:
+
+```json
+{
+  "ezoic": { "includeMeta": false }
+}
+```
+
+The pod then adds no `GoogleMobileAdsMediationFacebook` dependency and compiles
+no reference to the adapter. Absent or `true` includes Meta. The podspec reads
+the first `package.json` found walking up from your `Podfile`. The flag has no
+effect on Android.
+
+**Android:** exclude the adapter in your app module's Gradle file,
+`android/app/build.gradle` (top level, outside the `android { }` and
+`dependencies { }` blocks), then rebuild:
+
+```groovy
+configurations.configureEach {
+    exclude group: "com.google.ads.mediation", module: "facebook"
+}
+```
+
+Your app has no `com.ezoic.sdk:ezoic-ads-sdk` entry of its own to put an
+exclude on (it reaches the app through this package's Gradle module), so the
+exclude applies to every configuration. To check, run
+`./gradlew :app:dependencies --configuration releaseRuntimeClasspath` in
+`android/`: `com.google.ads.mediation:facebook` must not be listed.
 
 ## Privacy & consent
 
@@ -618,6 +714,30 @@ an unlabelled pageview.
   - `.getNextAdTagUrl()` → `Promise<string | null>`
   - `.reportImpression({ revenueUsd? })` → `Promise<void>`
   - `.destroy()` → `Promise<void>`
+
+## Changes in 1.29.0
+
+- Native SDK: Android 1.29.0, iOS 1.29.0. Both packages are 1.29.0 and bundle
+  the iOS 1.29.0 frameworks.
+- Meta Audience Network bids in Ezoic's Google Ad Manager auctions (GAM SDK
+  Bidding) through Google's Meta mediation adapter. On by default; nothing to
+  configure, and it stays dormant until Ezoic's Google Ad Manager has Meta
+  mappings for your ad units. See
+  [Meta Audience Network](#meta-audience-network-gam-sdk-bidding).
+  - Android: `ezoic-ads-sdk` 1.29.0 brings in
+    `com.google.ads.mediation:facebook:6.21.0.3`; a minified release APK grows
+    by about 2.4 MB.
+  - iOS: the pod depends on `GoogleMobileAdsMediationFacebook` 6.21.1.0
+    (`FBAudienceNetwork` 6.21.1) and links the adapter; `pod install` fetches
+    them. `FBAudienceNetwork` is embedded as a dynamic framework (about 7 MB
+    installed, about 2.2 MB compressed).
+  - Add Meta's SKAdNetwork IDs `v9wttpbfk9.skadnetwork` and
+    `n38lu8286q.skadnetwork` to `Info.plist`.
+  - Apps whose primary audience is children under 13 must leave Meta out:
+    `"ezoic": { "includeMeta": false }` in the app's `package.json` (iOS) and
+    a Gradle exclude of `com.google.ads.mediation:facebook` (Android). See
+    [Leaving Meta out](#leaving-meta-out).
+- No API changes.
 
 ## Changes in 1.28.1
 

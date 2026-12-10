@@ -37,6 +37,9 @@ describe('fetch-ios-sdk', () => {
       'EzoicAdsSDKBinary',
       'EzoicCmpSDKBinary',
     ]);
+    expect(Object.keys(pins.metaPodDependencies)).toEqual([
+      'GoogleMobileAdsMediationFacebook',
+    ]);
   });
 
   it('reads the core and CMP framework pins of the CMP package', () => {
@@ -45,6 +48,7 @@ describe('fetch-ios-sdk', () => {
       'EzoicConsentCoreBinary',
       'EzoicCmpSDKBinary',
     ]);
+    expect(pins.metaPodDependencies).toEqual({});
   });
 
   describe('--check freshness', () => {

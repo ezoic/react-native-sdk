@@ -112,7 +112,11 @@ dependencies {
   // Requires mavenCentral() + google() in the consuming app's repositories (the
   // RN template provides both). With `"includeCmp": false` (see the top of this
   // file) the CMP is left out; the SDK then behaves as with cmpEnabled = false.
-  implementation("com.ezoic.sdk:ezoic-ads-sdk:1.28.1") {
+  // From 1.29.0 it also brings Google's Meta Audience Network adapter
+  // (com.google.ads.mediation:facebook). An app leaves Meta out with a Gradle
+  // exclude in its own android/app/build.gradle (README, "Leaving Meta out");
+  // the includeMeta package.json flag is iOS only.
+  implementation("com.ezoic.sdk:ezoic-ads-sdk:1.29.0") {
     if (!ezoicIncludeCmp) {
       exclude group: "com.ezoic.sdk", module: "ezoic-cmp-sdk"
     }

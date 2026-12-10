@@ -1,6 +1,6 @@
 {
   "name": "@ezoic/react-native-cmp-sdk",
-  "version": "1.28.0",
+  "version": "1.28.1",
   "description": "Ezoic consent management for React Native apps of Ezoic publishers: IAB TCF 2.4 dialog in GDPR regions and US-state privacy (GPP) notice and Do Not Sell choice.",
   "main": "./lib/module/index.js",
   "types": "./lib/typescript/src/index.d.ts",
@@ -66,10 +66,10 @@
   },
   "ezoic": {
     "iosSdk": {
-      "version": "1.28.0",
+      "version": "1.28.1",
       "sha256": {
-        "EzoicConsentCoreBinary": "b41fcdd926796c9130130121a8ae6ac2517d8cc63436feff1569a2857fcd534e",
-        "EzoicCmpSDKBinary": "d534eab64da86f8d18460abf4c05fc0822d8585fce043851d0d8b0abf90efbb8"
+        "EzoicConsentCoreBinary": "520f2db9cd9a405816166e862367375240dbcab3497676ca765e2a58ce0f1a6d",
+        "EzoicCmpSDKBinary": "dc5e5465e8ac0bb2b56ca289d1e18bee939a43c5e4932f00ec9f084c607666ce"
       }
     }
   },

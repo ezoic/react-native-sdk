@@ -219,7 +219,9 @@ class EzoicAdsModule(reactContext: ReactApplicationContext) :
     EzoicRewardedAd.load(reactApplicationContext, id) { result ->
       loadingRewarded.remove(id)
       result.onSuccess { ad ->
-        ad.listener = makeListener(adUnitIdentifier)
+        // Events carry the canonical id (the parsed Int), as on iOS, which is
+        // what JS filters by; the raw string could differ ("012" vs "12").
+        ad.listener = makeListener(id.toString())
         rewardedAds[id] = ad
         promise.resolve(null)
       }.onFailure { e ->
@@ -255,7 +257,7 @@ class EzoicAdsModule(reactContext: ReactApplicationContext) :
     // Replace the load-time listener with one that also settles the promise on
     // terminal events (dismiss = resolve, failed-to-show = reject).
     ad.listener = makeListener(
-      adUnitIdentifier,
+      id.toString(),
       onDismiss = {
         rewardedAds.remove(id)
         val pending = pendingShows.remove(id)
@@ -315,7 +317,8 @@ class EzoicAdsModule(reactContext: ReactApplicationContext) :
     EzoicInterstitialAd.load(reactApplicationContext, id) { result ->
       loadingInterstitial.remove(id)
       result.onSuccess { ad ->
-        ad.listener = makeInterstitialListener(adUnitIdentifier)
+        // Events carry the canonical id, as on iOS (see loadRewardedAd).
+        ad.listener = makeInterstitialListener(id.toString())
         interstitialAds[id] = ad
         promise.resolve(null)
       }.onFailure { e ->
@@ -347,7 +350,7 @@ class EzoicAdsModule(reactContext: ReactApplicationContext) :
     // listener with one that settles the promise on terminal events
     // (dismiss = resolve, failed-to-show = reject).
     ad.listener = makeInterstitialListener(
-      adUnitIdentifier,
+      id.toString(),
       onDismiss = {
         interstitialAds.remove(id)
         val pending = pendingInterstitialShows.remove(id)

@@ -3,7 +3,9 @@ import {
   normalizeConfig,
   normalizeSize,
   coerceAdUnitId,
+  initialBannerHeight,
   mapRewardResult,
+  styleSetsHeight,
 } from '../helpers';
 
 describe('normalizeConfig', () => {
@@ -74,7 +76,50 @@ describe('coerceAdUnitId', () => {
     expect(coerceAdUnitId('12345')).toBe('12345');
   });
   it('coerces a number to string', () => {
-    expect(coerceAdUnitId(12345 as unknown as string)).toBe('12345');
+    expect(coerceAdUnitId(12345)).toBe('12345');
+  });
+  it('canonicalises to the integer both natives parse (leading zeros, spaces, +)', () => {
+    expect(coerceAdUnitId('012345')).toBe('12345');
+    expect(coerceAdUnitId('000')).toBe('0');
+    expect(coerceAdUnitId(' 42 ')).toBe('42');
+    expect(coerceAdUnitId('+7')).toBe('7');
+    expect(coerceAdUnitId('-0')).toBe('0');
+  });
+  it('keeps precision beyond Number.MAX_SAFE_INTEGER', () => {
+    expect(coerceAdUnitId('0012345678901234567890')).toBe(
+      '12345678901234567890'
+    );
+  });
+  it('passes non-integers through for native to reject', () => {
+    expect(coerceAdUnitId('abc')).toBe('abc');
+    expect(coerceAdUnitId('0x10')).toBe('0x10');
+    expect(coerceAdUnitId('1.5')).toBe('1.5');
+    expect(coerceAdUnitId('')).toBe('');
+  });
+});
+
+describe('initialBannerHeight', () => {
+  it('is the tallest requested size', () => {
+    expect(initialBannerHeight('300x250')).toBe(250);
+    expect(initialBannerHeight('320x50, 300x250')).toBe(250);
+  });
+  it('is 50 without a usable size (the native phone default, 320x50)', () => {
+    expect(initialBannerHeight(undefined)).toBe(50);
+    expect(initialBannerHeight('')).toBe(50);
+    expect(initialBannerHeight('fluid')).toBe(50);
+  });
+});
+
+describe('styleSetsHeight', () => {
+  it('reads objects, arrays and nested arrays; later entries win', () => {
+    expect(styleSetsHeight(undefined)).toBe(false);
+    expect(styleSetsHeight({ width: 300 })).toBe(false);
+    expect(styleSetsHeight({ height: 0 })).toBe(true);
+    expect(styleSetsHeight([{ width: 1 }, [null, { height: 20 }]])).toBe(true);
+    expect(styleSetsHeight([{ height: 20 }, { height: undefined }])).toBe(
+      false
+    );
+    expect(styleSetsHeight([false, { height: '50%' }])).toBe(true);
   });
 });
 

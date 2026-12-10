@@ -16,15 +16,15 @@ package) and Android (`com.ezoic.sdk:ezoic-ads-sdk`, via Maven Central). It expo
 ## Installation
 
 ```sh
-npm install @ezoic/react-native-sdk@1.27.0
+npm install @ezoic/react-native-sdk@1.28.0
 ```
 
 ### iOS
 
 The native `EzoicAdsSDK` binary framework, the consent core it links
 (`EzoicConsentCore`) and the built-in CMP (`EzoicCmpSDK`) are bundled inside
-this npm package (`@ezoic/react-native-sdk` 1.27.0 bundles all three at
-1.27.0), so CocoaPods does not download an `EzoicAdsSDK` pod and the CocoaPods trunk going read-only
+this npm package (`@ezoic/react-native-sdk` 1.28.0 bundles all three at
+1.28.0), so CocoaPods does not download an `EzoicAdsSDK` pod and the CocoaPods trunk going read-only
 does not affect React Native apps. `pod install` still pulls its dependencies
 `PrebidMobile`, `Google-Mobile-Ads-SDK` and `AmazonPublisherServicesSDK` from
 CocoaPods as before; no `Podfile` changes are needed when upgrading. If
@@ -66,7 +66,7 @@ or lists an identifier with uppercase letters (Apple ignores those).
 
 ### Android
 
-The package depends on `com.ezoic.sdk:ezoic-ads-sdk` 1.26.0 from Maven Central,
+The package depends on `com.ezoic.sdk:ezoic-ads-sdk` 1.28.0 from Maven Central,
 which brings in the consent core (`com.ezoic.sdk:ezoic-consent-core`), the
 Ezoic CMP (`com.ezoic.sdk:ezoic-cmp-sdk`, unless
 [removed](#removing-the-built-in-cmp)), Google Mobile Ads (`play-services-ads`) 25.5.0 and Google's
@@ -126,11 +126,15 @@ const tracked = await EzoicAds.trackPageview('Home');
 />;
 ```
 
-`adUnitIdentifier` is a string coerced to a native integer. `size` is a `"WxH"`
-string or comma-separated list (e.g. `"300x250"`, `"300x250,320x50"`).
-`collapseOnNoFill` (default `true`) collapses the view to height 0 when a load
-fails and nothing is displayed. `onSizeChange` receives `{ width, height }` in
-dp/pt after a fill, or `{ width: 0, height: 0 }` on collapse.
+`adUnitIdentifier` is a string or number coerced to a native integer (`"012345"`
+and `12345` are the same unit). `size` is a `"WxH"` string or comma-separated
+list (e.g. `"300x250"`, `"300x250,320x50"`). Without a `height` in `style`, the
+banner sizes itself: the tallest requested size (50 when there is no `size`)
+until it loads, then the height of the creative it shows. A `height` in `style`
+always wins. `collapseOnNoFill` (default `true`) collapses the view to height 0
+when a load fails and nothing is displayed. `onSizeChange` receives
+`{ width, height }` in dp/pt after a fill, or `{ width: 0, height: 0 }` on
+collapse.
 
 The banner loads once the component mounts with all its props applied. Changing
 `adUnitIdentifier` or `size` after that destroys the current banner and loads a
@@ -605,7 +609,8 @@ an unlabelled pageview.
 - `EzoicAds.isBuiltInCmpIncluded()` → `Promise<boolean>` (1.24.0)
 - `EzoicAds.setAppContent({ language?, genre? }?)` → `void` (1.22.2)
 - `EzoicErrorCode.consentRequired` = `5001`
-- `<EzoicBannerView adUnitIdentifier size collapseOnNoFill onSizeChange onLoad onError onImpression onClick onOpen onClose />`
+- `EzoicErrorCode.loadInProgress` = `3007` (native only: the ad views drop it, see [Changes in 1.28.0](#changes-in-1280))
+- `<EzoicBannerView adUnitIdentifier size style collapseOnNoFill onSizeChange onLoad onError onImpression onClick onOpen onClose />` (`adUnitIdentifier`: `string | number`)
 - `<EzoicNativeAdView adUnitIdentifier onLoad onError onImpression onClick onOpen onClose />`
 - `<EzoicOutstreamAdView adUnitIdentifier collapseOnNoFill onSizeChange onLoad onError onImpression onClick onOpen onClose />`
 - `new EzoicInstreamAd(adUnitIdentifier)`
@@ -613,6 +618,45 @@ an unlabelled pageview.
   - `.getNextAdTagUrl()` → `Promise<string | null>`
   - `.reportImpression({ revenueUsd? })` → `Promise<void>`
   - `.destroy()` → `Promise<void>`
+
+## Changes in 1.28.0
+
+- Native SDK: Android 1.28.0, iOS 1.28.0. Both packages are 1.28.0 and bundle
+  the iOS 1.28.0 frameworks.
+- Banners without a `height` in `style` are now visible. Before, the Yoga box
+  was 0 tall: on Android the banner measured 0 and never showed; on iOS it drew
+  over the views below and took no taps. The banner now takes the tallest
+  requested `size` (50 without one) until it loads, then the creative's height
+  from `onSizeChange`. A `height` you set in `style` still wins, and a collapse
+  on no-fill still sets height 0.
+- Ad unit ids with a leading zero (`"012345"`) now get their rewarded and
+  interstitial events on iOS. Ids are sent to native in canonical form
+  (`"12345"`) and both platforms report events with it, so
+  `EzoicRewardedAd.adUnitIdentifier` / `EzoicInterstitialAd.adUnitIdentifier`
+  hold the canonical form.
+- `adUnitIdentifier` accepts a string or a number everywhere:
+  `<EzoicBannerView>` (it was `string` only) and `EzoicRewardedAd.load` /
+  `EzoicInterstitialAd.load`, like `<EzoicNativeAdView>` and
+  `<EzoicOutstreamAdView>`.
+- `onFailedToShow`'s `code` is typed `number` (it was `code?: number`); both
+  platforms always send it.
+- The npm package no longer lists `cpp` and `react-native.config.js` in
+  `files`; neither exists. The tarball contents are unchanged.
+- New `EzoicErrorCode.loadInProgress` (`3007`). Native SDK 1.28.0 answers a
+  second load of an ad view whose previous load is still running with a load
+  failure carrying 3007; the first load still reports its own result. The
+  banner, native and outstream views drop it: it never reaches `onError`, and
+  the view neither collapses nor tears down. Instream is unchanged: an
+  overlapping `EzoicInstreamAd.load()` is already rejected ("already loading")
+  before it reaches native.
+- iOS: the privacy manifests of the native frameworks now reach your app's
+  privacy report. From native SDK 1.28.0 each static framework (`EzoicAdsSDK`,
+  `EzoicCmpSDK`, `EzoicConsentCore`) ships a `PrivacyInfo.xcprivacy`, but
+  CocoaPods copies no files out of a static vendored framework, so both pods
+  package each manifest as a resource bundle (`EzoicAdsSDKPrivacyInfo.bundle`,
+  `EzoicCmpSDKPrivacyInfo.bundle`, `EzoicConsentCorePrivacyInfo.bundle`), the
+  way Google Mobile Ads does. Frameworks without a manifest (iOS 1.27.0 and
+  earlier) get no bundle.
 
 ## Changes in 1.27.0
 

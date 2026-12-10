@@ -2,6 +2,13 @@ import Foundation
 import UIKit
 import EzoicAdsSDKBinary
 
+/// Native `EzoicError.loadInProgress` (1.28.0): `loadAd()` was called while the
+/// view's previous load was still running. The running load continues and
+/// reports its own result, so the ad view hosts treat it as no event at all (no
+/// onError to JS, no collapse, no teardown). Compared by code so the module
+/// also builds against SDKs that predate the case.
+let ezoicLoadInProgressCode = 3007
+
 @objc public class EzoicAdsImpl: NSObject {
 
   /// Set by the Obj-C module to forward rewarded lifecycle events to JS.

@@ -5,7 +5,13 @@ import NativeEzoicAds, { type EzoicConfig } from './NativeEzoicAds';
 import EzoicBannerNative from './EzoicBannerViewNativeComponent';
 import EzoicNativeAdNative from './EzoicNativeAdViewNativeComponent';
 import EzoicOutstreamNative from './EzoicOutstreamAdViewNativeComponent';
-import { coerceAdUnitId, normalizeConfig, normalizeSize } from './helpers';
+import {
+  coerceAdUnitId,
+  initialBannerHeight,
+  normalizeConfig,
+  normalizeSize,
+  styleSetsHeight,
+} from './helpers';
 import {
   consentFailure,
   parseConsentOutcome,
@@ -45,7 +51,30 @@ export const EzoicErrorCode = {
    * consent dialog and timed out. Call `EzoicAds.presentConsentIfRequired()`.
    */
   consentRequired: 5001,
+  /**
+   * `loadAd()` was called on an ad view while its previous load was still
+   * running (native `EzoicError.LoadInProgress` / `.loadInProgress`). The
+   * running load continues and reports its own result, so this is not a
+   * failure: the banner, outstream and native ad views drop it and never pass
+   * it to `onError`, collapse or tear down for it.
+   */
+  loadInProgress: 3007,
 } as const;
+
+/**
+ * Wraps an ad view's `onError` so a `loadInProgress` (3007) report, which is
+ * not a failure of the running load, never reaches the app. The native
+ * view managers drop it too; this keeps the contract if one slips through.
+ */
+function adViewErrorHandler<E extends { message: string; code: number }>(
+  onError: ((error: E) => void) | undefined
+) {
+  if (!onError) return undefined;
+  return (e: NativeSyntheticEvent<E>) => {
+    if (e.nativeEvent.code === EzoicErrorCode.loadInProgress) return;
+    onError(e.nativeEvent);
+  };
+}
 
 function presentConsent(
   call: () => Promise<unknown>
@@ -198,34 +227,76 @@ export interface EzoicAdSize {
   height: number;
 }
 
+interface AdViewSizeState {
+  /** The ad view the state belongs to (ad unit, size); a change resets it. */
+  key: string;
+  collapsed: boolean;
+  /** Last non-zero height from `onSizeChange`, or null before one. */
+  height: number | null;
+}
+
 /**
- * Tracks the collapsed state of an ad view from the native `onSizeChange`
- * event (height 0 ⇒ collapsed) and returns the style to render with plus the
- * handler to attach to the native component. While collapsed and
- * `collapseOnNoFill` is on, the host style is overridden with `height: 0` so
- * the Yoga box shrinks along with the native view; a non-zero size restores
- * the host style. The user's `onSizeChange` always receives the plain
- * `{ width, height }` payload.
+ * Tracks an ad view's size from the native `onSizeChange` event and returns
+ * the style to render with plus the handler to attach to the native component.
+ *
+ * - Collapsed (a `{ height: 0 }` event) with `collapseOnNoFill` on: the host
+ *   style is overridden with `height: 0` so the Yoga box shrinks along with
+ *   the native view; a non-zero size restores it.
+ * - Otherwise, when `autoHeight` is given and the host style sets no height,
+ *   the view gets the reported creative height, `autoHeight` until the first
+ *   event. Without it the Yoga box would be 0 tall: the native ad is added
+ *   from native code, so Yoga can't measure it.
+ *
+ * A new `key` (the native view replaced its ad) starts over. The user's
+ * `onSizeChange` always receives the plain `{ width, height }` payload.
  */
-function useCollapsibleAdStyle(
+function useAdViewSizeStyle(
+  key: string,
   style: StyleProp<ViewStyle>,
   collapseOnNoFill: boolean,
-  onSizeChange?: (size: EzoicAdSize) => void
+  onSizeChange?: (size: EzoicAdSize) => void,
+  autoHeight?: number
 ) {
-  const [collapsed, setCollapsed] = useState(false);
+  const [stored, setState] = useState<AdViewSizeState>({
+    key,
+    collapsed: false,
+    height: null,
+  });
+  let state = stored;
+  if (state.key !== key) {
+    state = { key, collapsed: false, height: null };
+    setState(state);
+  }
   const handleSizeChange = (e: NativeSyntheticEvent<EzoicAdSize>) => {
     const { width, height } = e.nativeEvent;
-    setCollapsed(height === 0);
+    setState((prev) => {
+      const base = prev.key === key ? prev : { key, height: null };
+      return {
+        key,
+        collapsed: height === 0,
+        height: height > 0 ? height : base.height,
+      };
+    });
     onSizeChange?.({ width, height });
   };
-  const resolvedStyle: StyleProp<ViewStyle> =
-    collapseOnNoFill !== false && collapsed ? [style, { height: 0 }] : style;
+  let resolvedStyle: StyleProp<ViewStyle> = style;
+  if (collapseOnNoFill !== false && state.collapsed) {
+    resolvedStyle = [style, { height: 0 }];
+  } else if (autoHeight !== undefined && !styleSetsHeight(style)) {
+    resolvedStyle = [style, { height: state.height ?? autoHeight }];
+  }
   return { style: resolvedStyle, onSizeChange: handleSizeChange };
 }
 
 export interface EzoicBannerViewProps {
-  adUnitIdentifier: string;
+  /** The Ezoic ad unit id; a string or number, coerced to a native integer. */
+  adUnitIdentifier: string | number;
+  /** `"WxH"` or a comma-separated list. Omitted: the native SDK picks the size. */
   size?: string;
+  /**
+   * Without a `height` here the banner sizes itself: the tallest requested
+   * `size` (50 with none) until it loads, then the creative's height.
+   */
   style?: StyleProp<ViewStyle>;
   /** Collapse the view (height 0) when a load fails and no ad is displayed. Default `true`. */
   collapseOnNoFill?: boolean;
@@ -258,23 +329,27 @@ export function EzoicBannerView(props: EzoicBannerViewProps) {
     onSizeChange,
     ...rest
   } = props;
-  const collapsible = useCollapsibleAdStyle(
+  const id = coerceAdUnitId(adUnitIdentifier);
+  const normalizedSize = normalizeSize(size);
+  const collapsible = useAdViewSizeStyle(
+    `${id}|${normalizedSize}`,
     style,
     collapseOnNoFill,
-    onSizeChange
+    onSizeChange,
+    initialBannerHeight(normalizedSize)
   );
   return (
     <EzoicBannerNative
       {...rest}
       style={collapsible.style}
-      adUnitIdentifier={coerceAdUnitId(adUnitIdentifier)}
-      size={normalizeSize(size)}
+      adUnitIdentifier={id}
+      size={normalizedSize}
       collapseOnNoFill={collapseOnNoFill}
       // Deprecated and ignored: Ezoic sets banner refresh.
       refreshIntervalSeconds={undefined}
       refreshMaxCount={undefined}
       onLoad={onLoad ? () => onLoad() : undefined}
-      onError={onError ? (e) => onError(e.nativeEvent) : undefined}
+      onError={adViewErrorHandler(onError)}
       onImpression={onImpression ? () => onImpression() : undefined}
       onAdClick={onClick ? () => onClick() : undefined}
       onOpen={onOpen ? () => onOpen() : undefined}
@@ -326,7 +401,7 @@ export function EzoicNativeAdView(props: EzoicNativeAdViewProps) {
       adUnitIdentifier={coerceAdUnitId(adUnitIdentifier)}
       adStyleJson={serializeNativeAdStyle(adStyle, processColor)}
       onLoad={onLoad ? () => onLoad() : undefined}
-      onError={onError ? (e) => onError(e.nativeEvent) : undefined}
+      onError={adViewErrorHandler(onError)}
       onImpression={onImpression ? () => onImpression() : undefined}
       onAdClick={onClick ? () => onClick() : undefined}
       onOpen={onOpen ? () => onOpen() : undefined}
@@ -376,7 +451,9 @@ export function EzoicOutstreamAdView(props: EzoicOutstreamAdViewProps) {
     onSizeChange,
     ...rest
   } = props;
-  const collapsible = useCollapsibleAdStyle(
+  const id = coerceAdUnitId(adUnitIdentifier);
+  const collapsible = useAdViewSizeStyle(
+    id,
     style,
     collapseOnNoFill,
     onSizeChange
@@ -385,10 +462,10 @@ export function EzoicOutstreamAdView(props: EzoicOutstreamAdViewProps) {
     <EzoicOutstreamNative
       {...rest}
       style={collapsible.style}
-      adUnitIdentifier={coerceAdUnitId(adUnitIdentifier)}
+      adUnitIdentifier={id}
       collapseOnNoFill={collapseOnNoFill}
       onLoad={onLoad ? () => onLoad() : undefined}
-      onError={onError ? (e) => onError(e.nativeEvent) : undefined}
+      onError={adViewErrorHandler(onError)}
       onImpression={onImpression ? () => onImpression() : undefined}
       onAdClick={onClick ? () => onClick() : undefined}
       onOpen={onOpen ? () => onOpen() : undefined}

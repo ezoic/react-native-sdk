@@ -324,5 +324,6 @@ describe('EzoicAds.isBuiltInCmpIncluded', () => {
 describe('EzoicErrorCode', () => {
   it('exposes consentRequired = 5001', () => {
     expect(EzoicErrorCode.consentRequired).toBe(5001);
+    expect(EzoicErrorCode.loadInProgress).toBe(3007);
   });
 });

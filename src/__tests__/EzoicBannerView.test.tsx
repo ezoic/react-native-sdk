@@ -2,22 +2,24 @@ import { describe, expect, it, jest, beforeEach } from '@jest/globals';
 
 // Persist collapsed state across re-invocations of the function component so
 // we can fire `onSizeChange` and inspect the next render without a renderer.
-const mockCollapse = { value: false, inited: false };
+const mockCollapse = { value: false as unknown, inited: false };
 
 jest.mock('react', () => {
   const actual = jest.requireActual('react') as typeof import('react');
   return {
     ...actual,
-    useState: (init: boolean) => {
+    useState: (init: unknown) => {
       if (!mockCollapse.inited) {
         mockCollapse.value = init;
         mockCollapse.inited = true;
       }
       return [
         mockCollapse.value,
-        (next: boolean | ((prev: boolean) => boolean)) => {
+        (next: unknown) => {
           mockCollapse.value =
-            typeof next === 'function' ? next(mockCollapse.value) : next;
+            typeof next === 'function'
+              ? (next as (mockPrev: unknown) => unknown)(mockCollapse.value)
+              : next;
         },
       ];
     },
@@ -119,5 +121,102 @@ describe('EzoicBannerView collapse style', () => {
     });
     expect(el.props.style).toEqual(style);
     expect(el.props.collapseOnNoFill).toBe(false);
+  });
+});
+
+describe('EzoicBannerView height without a style height (R1)', () => {
+  it('starts at the size prop height, then takes the reported height', () => {
+    const style = { width: 300 };
+    let el = EzoicBannerView({ adUnitIdentifier: '1', size: '300x250', style });
+    expect(el.props.style).toEqual([style, { height: 250 }]);
+
+    el.props.onSizeChange({ nativeEvent: { width: 320, height: 100 } });
+    el = EzoicBannerView({ adUnitIdentifier: '1', size: '300x250', style });
+    expect(el.props.style).toEqual([style, { height: 100 }]);
+  });
+
+  it('starts at 50 without a size prop or style', () => {
+    const el = EzoicBannerView({ adUnitIdentifier: '1' });
+    expect(el.props.style).toEqual([undefined, { height: 50 }]);
+  });
+
+  it('collapses to 0 and comes back at the last reported height', () => {
+    let el = EzoicBannerView({ adUnitIdentifier: '1', size: '300x250' });
+    el.props.onSizeChange({ nativeEvent: { width: 300, height: 250 } });
+    el.props.onSizeChange({ nativeEvent: { width: 0, height: 0 } });
+    el = EzoicBannerView({ adUnitIdentifier: '1', size: '300x250' });
+    expect(el.props.style).toEqual([undefined, { height: 0 }]);
+
+    el.props.onSizeChange({ nativeEvent: { width: 320, height: 50 } });
+    el = EzoicBannerView({ adUnitIdentifier: '1', size: '300x250' });
+    expect(el.props.style).toEqual([undefined, { height: 50 }]);
+  });
+
+  it('keeps the reported height when collapseOnNoFill is off', () => {
+    let el = EzoicBannerView({
+      adUnitIdentifier: '1',
+      size: '300x250',
+      collapseOnNoFill: false,
+    });
+    el.props.onSizeChange({ nativeEvent: { width: 0, height: 0 } });
+    el = EzoicBannerView({
+      adUnitIdentifier: '1',
+      size: '300x250',
+      collapseOnNoFill: false,
+    });
+    expect(el.props.style).toEqual([undefined, { height: 250 }]);
+  });
+
+  it('never overrides a height the host style sets', () => {
+    const style = [{ width: 300 }, { height: 120 }];
+    let el = EzoicBannerView({ adUnitIdentifier: '1', size: '300x250', style });
+    expect(el.props.style).toBe(style);
+    el.props.onSizeChange({ nativeEvent: { width: 300, height: 250 } });
+    el = EzoicBannerView({ adUnitIdentifier: '1', size: '300x250', style });
+    expect(el.props.style).toBe(style);
+  });
+
+  it('a new size or ad unit starts over (not collapsed, new initial height)', () => {
+    let el = EzoicBannerView({ adUnitIdentifier: '1', size: '300x250' });
+    el.props.onSizeChange({ nativeEvent: { width: 0, height: 0 } });
+    el = EzoicBannerView({ adUnitIdentifier: '1', size: '320x50' });
+    expect(el.props.style).toEqual([undefined, { height: 50 }]);
+
+    el.props.onSizeChange({ nativeEvent: { width: 320, height: 50 } });
+    el = EzoicBannerView({ adUnitIdentifier: '2', size: '300x250' });
+    expect(el.props.style).toEqual([undefined, { height: 250 }]);
+  });
+});
+
+describe('EzoicBannerView adUnitIdentifier (R2, R4)', () => {
+  it('accepts a number and sends the canonical string', () => {
+    expect(
+      EzoicBannerView({ adUnitIdentifier: 12345 }).props.adUnitIdentifier
+    ).toBe('12345');
+    expect(
+      EzoicBannerView({ adUnitIdentifier: '012345' }).props.adUnitIdentifier
+    ).toBe('12345');
+  });
+});
+
+describe('EzoicBannerView loadInProgress (3007)', () => {
+  it('a 3007 report is no event: no onError, no collapse; the running load still lands', () => {
+    const onError = jest.fn();
+    let el = EzoicBannerView({
+      adUnitIdentifier: '1',
+      size: '300x250',
+      onError,
+    });
+    el.props.onError({ nativeEvent: { message: 'busy', code: 3007 } });
+    expect(onError).not.toHaveBeenCalled();
+    el = EzoicBannerView({ adUnitIdentifier: '1', size: '300x250', onError });
+    expect(el.props.style).toEqual([undefined, { height: 250 }]);
+
+    el.props.onSizeChange({ nativeEvent: { width: 320, height: 100 } });
+    el = EzoicBannerView({ adUnitIdentifier: '1', size: '300x250', onError });
+    expect(el.props.style).toEqual([undefined, { height: 100 }]);
+
+    el.props.onError({ nativeEvent: { message: 'no fill', code: 1 } });
+    expect(onError).toHaveBeenCalledWith({ message: 'no fill', code: 1 });
   });
 });

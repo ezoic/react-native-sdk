@@ -135,6 +135,8 @@ class EzoicNativeAdViewManager(private val ctx: ReactApplicationContext) :
 
       override fun onNativeAdFailedToLoad(error: EzoicError) {
         if (view.disposed || view.loadGeneration != generation) return
+        // Not a failure of this load (see LOAD_IN_PROGRESS_CODE).
+        if (error.code == LOAD_IN_PROGRESS_CODE) return
         emit(view, "topError", errorMap(error.message, error.code))
       }
     })

@@ -353,3 +353,43 @@ describe('EzoicRewardedAd.destroy', () => {
     expect(destroyMock).not.toHaveBeenCalled();
   });
 });
+
+describe('EzoicRewardedAd ad unit id canonical form (R2, R4)', () => {
+  it('loads "012345" as "12345" and receives iOS events reported as "12345"', async () => {
+    const ad = await EzoicRewardedAd.load('012345');
+    expect(loadMock).toHaveBeenCalledWith('12345');
+    expect(ad.adUnitIdentifier).toBe('12345');
+    const onShown = jest.fn();
+    ad.setListeners({ onShown });
+
+    // iOS reports String(Int); Android now reports the same.
+    emit(REWARDED_EVENT, { adUnitIdentifier: '12345', type: 'shown' });
+    expect(onShown).toHaveBeenCalledTimes(1);
+
+    await ad.show();
+    expect(showMock).toHaveBeenCalledWith('12345', null);
+    ad.destroy();
+  });
+
+  it('accepts a number', async () => {
+    const ad = await EzoicRewardedAd.load(12345);
+    expect(loadMock).toHaveBeenCalledWith('12345');
+    expect(ad.adUnitIdentifier).toBe('12345');
+    ad.destroy();
+  });
+
+  it('onFailedToShow always gets a numeric code', async () => {
+    const ad = await EzoicRewardedAd.load('7');
+    const onFailedToShow =
+      jest.fn<(e: { message: string; code: number }) => void>();
+    ad.setListeners({ onFailedToShow });
+    emit(REWARDED_EVENT, {
+      adUnitIdentifier: '7',
+      type: 'failedToShow',
+      message: 'boom',
+      code: 3,
+    });
+    expect(onFailedToShow).toHaveBeenCalledWith({ message: 'boom', code: 3 });
+    ad.destroy();
+  });
+});

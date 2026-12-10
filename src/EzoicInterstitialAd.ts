@@ -5,7 +5,8 @@ import { coerceAdUnitId } from './helpers';
 /** Lifecycle callbacks for an interstitial ad. All are optional. */
 export interface EzoicInterstitialAdListeners {
   onShown?: () => void;
-  onFailedToShow?: (error: { message: string; code?: number }) => void;
+  /** `code` is the native `EzoicError` code; both platforms always send it. */
+  onFailedToShow?: (error: { message: string; code: number }) => void;
   onImpression?: () => void;
   onClicked?: () => void;
   onDismissed?: () => void;
@@ -41,7 +42,11 @@ const emitter = new NativeEventEmitter(NativeEzoicAds as never);
  * opportunity.
  */
 export class EzoicInterstitialAd {
-  /** The Ezoic ad unit identifier this ad was loaded for. */
+  /**
+   * The Ezoic ad unit identifier this ad was loaded for, in canonical form
+   * (`'012345'` and `12345` are both `'12345'`): the form both native SDKs
+   * report events with.
+   */
   readonly adUnitIdentifier: string;
 
   private listeners: EzoicInterstitialAdListeners = {};
@@ -66,7 +71,9 @@ export class EzoicInterstitialAd {
    * with a ready-to-show `EzoicInterstitialAd`, or rejects if no ad could be
    * loaded.
    */
-  static async load(adUnitIdentifier: string): Promise<EzoicInterstitialAd> {
+  static async load(
+    adUnitIdentifier: string | number
+  ): Promise<EzoicInterstitialAd> {
     const id = coerceAdUnitId(adUnitIdentifier);
     const ad = new EzoicInterstitialAd(id);
     try {
@@ -124,7 +131,7 @@ export class EzoicInterstitialAd {
       case 'failedToShow':
         this.listeners.onFailedToShow?.({
           message: event.message ?? '',
-          code: event.code,
+          code: event.code ?? 0,
         });
         // Failure to show is terminal — the native ad is single-use.
         this.spent = true;

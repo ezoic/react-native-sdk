@@ -1,6 +1,6 @@
 {
   "name": "@ezoic/react-native-sdk",
-  "version": "1.27.0",
+  "version": "1.28.0",
   "description": "Ezoic Ads SDK for React Native (Prebid + Google Ad Manager banner, native, interstitial, rewarded, outstream and instream video ads).",
   "main": "./lib/module/index.js",
   "types": "./lib/typescript/src/index.d.ts",
@@ -17,9 +17,7 @@
     "lib",
     "android",
     "ios",
-    "cpp",
     "*.podspec",
-    "react-native.config.js",
     "!ios/build",
     "!android/build",
     "!android/gradle",
@@ -89,11 +87,11 @@
   },
   "ezoic": {
     "iosSdk": {
-      "version": "1.27.0",
+      "version": "1.28.0",
       "sha256": {
-        "EzoicConsentCoreBinary": "37529a51082d20233a110cb559cdd45f33c141269361c717c9e1481927d935df",
-        "EzoicAdsSDKBinary": "7c6ff2cc59cb8243e87c3c695b8f4413507bba565715876ab7b297f904de84ba",
-        "EzoicCmpSDKBinary": "8440f6e0e0203d328518c84584e83841e55f39422bcf0f8cfc7acf1d59d7e655"
+        "EzoicConsentCoreBinary": "b41fcdd926796c9130130121a8ae6ac2517d8cc63436feff1569a2857fcd534e",
+        "EzoicAdsSDKBinary": "b7fe5cc4b1462e302cd7427adda3eaf1437a45aa8d1c29a64d403f02b006425c",
+        "EzoicCmpSDKBinary": "d534eab64da86f8d18460abf4c05fc0822d8585fce043851d0d8b0abf90efbb8"
       },
       "podDependencies": {
         "PrebidMobile": "3.4.1",

@@ -38,7 +38,7 @@ cd ios && pod install
   Central (which brings in `com.ezoic.sdk:ezoic-consent-core`).
 
 Android uses `ezoic-cmp-sdk` 1.28.0 and iOS bundles `EzoicCmpSDK` and
-`EzoicConsentCore` 1.27.0 in `@ezoic/react-native-cmp-sdk` 1.28.0.
+`EzoicConsentCore` 1.28.0 in `@ezoic/react-native-cmp-sdk` 1.28.0.
 
 If your app also installs `@ezoic/react-native-sdk` (not recommended, see
 above), **keep both packages at the same version.** On iOS the ads pod then uses this

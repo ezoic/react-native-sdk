@@ -24,7 +24,7 @@ npm install @ezoic/react-native-sdk@1.28.0
 The native `EzoicAdsSDK` binary framework, the consent core it links
 (`EzoicConsentCore`) and the built-in CMP (`EzoicCmpSDK`) are bundled inside
 this npm package (`@ezoic/react-native-sdk` 1.28.0 bundles all three at
-1.27.0), so CocoaPods does not download an `EzoicAdsSDK` pod and the CocoaPods trunk going read-only
+1.28.0), so CocoaPods does not download an `EzoicAdsSDK` pod and the CocoaPods trunk going read-only
 does not affect React Native apps. `pod install` still pulls its dependencies
 `PrebidMobile`, `Google-Mobile-Ads-SDK` and `AmazonPublisherServicesSDK` from
 CocoaPods as before; no `Podfile` changes are needed when upgrading. If
@@ -621,10 +621,8 @@ an unlabelled pageview.
 
 ## Changes in 1.28.0
 
-- Native SDK: Android 1.28.0, iOS 1.27.0 <!-- TODO(1.28.0): iOS 1.28.0 once
-  the Swift SDK publishes (ezoic.iosSdk.version in both package.json files,
-  then fetch-ios-sdk.js --pin; also the iOS install notes above) -->. Both
-  packages are 1.28.0.
+- Native SDK: Android 1.28.0, iOS 1.28.0. Both packages are 1.28.0 and bundle
+  the iOS 1.28.0 frameworks.
 - Banners without a `height` in `style` are now visible. Before, the Yoga box
   was 0 tall: on Android the banner measured 0 and never showed; on iOS it drew
   over the views below and took no taps. The banner now takes the tallest
@@ -657,8 +655,8 @@ an unlabelled pageview.
   CocoaPods copies no files out of a static vendored framework, so both pods
   package each manifest as a resource bundle (`EzoicAdsSDKPrivacyInfo.bundle`,
   `EzoicCmpSDKPrivacyInfo.bundle`, `EzoicConsentCorePrivacyInfo.bundle`), the
-  way Google Mobile Ads does. Frameworks without a manifest (iOS 1.27.0) get
-  no bundle.
+  way Google Mobile Ads does. Frameworks without a manifest (iOS 1.27.0 and
+  earlier) get no bundle.
 
 ## Changes in 1.27.0
 

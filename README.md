@@ -16,15 +16,15 @@ package) and Android (`com.ezoic.sdk:ezoic-ads-sdk`, via Maven Central). It expo
 ## Installation
 
 ```sh
-npm install @ezoic/react-native-sdk@1.28.0
+npm install @ezoic/react-native-sdk@1.28.1
 ```
 
 ### iOS
 
 The native `EzoicAdsSDK` binary framework, the consent core it links
 (`EzoicConsentCore`) and the built-in CMP (`EzoicCmpSDK`) are bundled inside
-this npm package (`@ezoic/react-native-sdk` 1.28.0 bundles all three at
-1.28.0), so CocoaPods does not download an `EzoicAdsSDK` pod and the CocoaPods trunk going read-only
+this npm package (`@ezoic/react-native-sdk` 1.28.1 bundles all three at
+1.28.1), so CocoaPods does not download an `EzoicAdsSDK` pod and the CocoaPods trunk going read-only
 does not affect React Native apps. `pod install` still pulls its dependencies
 `PrebidMobile`, `Google-Mobile-Ads-SDK` and `AmazonPublisherServicesSDK` from
 CocoaPods as before; no `Podfile` changes are needed when upgrading. If
@@ -66,7 +66,7 @@ or lists an identifier with uppercase letters (Apple ignores those).
 
 ### Android
 
-The package depends on `com.ezoic.sdk:ezoic-ads-sdk` 1.28.0 from Maven Central,
+The package depends on `com.ezoic.sdk:ezoic-ads-sdk` 1.28.1 from Maven Central,
 which brings in the consent core (`com.ezoic.sdk:ezoic-consent-core`), the
 Ezoic CMP (`com.ezoic.sdk:ezoic-cmp-sdk`, unless
 [removed](#removing-the-built-in-cmp)), Google Mobile Ads (`play-services-ads`) 25.5.0 and Google's
@@ -618,6 +618,15 @@ an unlabelled pageview.
   - `.getNextAdTagUrl()` → `Promise<string | null>`
   - `.reportImpression({ revenueUsd? })` → `Promise<void>`
   - `.destroy()` → `Promise<void>`
+
+## Changes in 1.28.1
+
+- Native SDK: Android 1.28.1, iOS 1.28.1. Both packages are 1.28.1 and bundle
+  the iOS 1.28.1 frameworks.
+- The native SDKs identify themselves with their own User-Agent,
+  `EzoicAppSDK/<version> (Android|iOS <os>)`, on the requests they send to
+  Ezoic (before: `okhttp/4.12.0` on Android, the CFNetwork default on iOS).
+- No API changes; nothing to change in your app.
 
 ## Changes in 1.28.0
 

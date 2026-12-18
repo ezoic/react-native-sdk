@@ -1,4 +1,5 @@
 #import "EzoicReactNativeSdk.h"
+#import "EzoicInMobiLink.h"
 #import <EzoicReactNativeSdk/EzoicReactNativeSdk-Swift.h>
 #import <React/RCTUtils.h>
 
@@ -12,6 +13,9 @@ static NSString *const kEzoicInterstitialEvent = @"EzoicInterstitialAdEvent";
 
 - (instancetype)init {
   if (self = [super init]) {
+    // Links ios/EzoicInMobiLink.m and Google's InMobi adapter, which Google
+    // Mobile Ads creates by class name only.
+    (void)EzoicInMobiAdapterClass();
     _impl = [EzoicAdsImpl new];
     __weak __typeof(self) weakSelf = self;
     // The Swift impl invokes this for every rewarded lifecycle signal; forward

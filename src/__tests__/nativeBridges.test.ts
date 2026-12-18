@@ -234,30 +234,26 @@ describe('@ezoic/react-native-sdk and Meta Audience Network', () => {
 
 // InMobi: Google Mobile Ads creates Google's InMobi adapter by class name only
 // and the `-cocoapods` ads binary never links it. InMobi has no opt-out, so the
-// pod always depends on the adapter pod and always references its class.
+// pod always depends on the adapter pod and always references its class (ios/EzoicInMobiLink.m).
 describe('@ezoic/react-native-sdk and InMobi', () => {
   it('references the adapter class unconditionally, so a static link keeps it', () => {
-    const link = read('ios', 'EzoicInMobiLink.swift');
+    // Google's adapter has no public header for the class, so the reference is
+    // to its Objective-C class symbol, from Objective-C.
+    const link = read('ios', 'EzoicInMobiLink.m');
     expect(link).not.toMatch(/^#if/m);
-    expect(link).toMatch(
-      /^import InMobiAdapter\n[\s\S]*public let _ezoicInMobiAdapterClass: AnyClass = GADMediationAdapterInMobi\.self\n?$/m
+    expect(link).toContain(
+      '__asm(\n    "_OBJC_CLASS_$_GADMediationAdapterInMobi")'
     );
-    const init = read('ios', 'EzoicAdsImpl.swift').match(
-      /override public init\(\) \{([\s\S]*?)super\.init\(\)/
+    expect(link).toMatch(
+      /const void \*EzoicInMobiAdapterClass\(void\) \{\n\s+return &ezoic_gad_mediation_adapter_inmobi;/
+    );
+    // The module, which React Native always links, calls it outside any #if.
+    const init = read('ios', 'EzoicReactNativeSdk.mm').match(
+      /- \(instancetype\)init \{([\s\S]*?)\n\}/
     )?.[1];
     expect(init).toBeDefined();
-    // Read outside any #if block of init.
-    let depth = 0;
-    let referenced = false;
-    for (const line of init!.split('\n').map((l) => l.trim())) {
-      if (line.startsWith('#if')) depth++;
-      else if (line.startsWith('#endif')) depth--;
-      else if (line === '_ = _ezoicInMobiAdapterClass') {
-        expect(depth).toBe(0);
-        referenced = true;
-      }
-    }
-    expect(referenced).toBe(true);
+    expect(init).not.toMatch(/^\s*#if/m);
+    expect(init).toMatch(/^\s+\(void\)EzoicInMobiAdapterClass\(\);$/m);
   });
 
   it('adds the InMobi adapter pod regardless of the Meta flag', () => {

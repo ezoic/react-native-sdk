@@ -30,9 +30,6 @@ let ezoicLoadInProgressCode = 3007
     // Mobile Ads creates by class name only.
     _ = _ezoicMetaAdapterClass
     #endif
-    // And for ios/EzoicInMobiLink.swift and Google's InMobi adapter (always
-    // included).
-    _ = _ezoicInMobiAdapterClass
     super.init()
   }
 

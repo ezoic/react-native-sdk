@@ -113,8 +113,9 @@ Pod::Spec.new do |s|
   # ios/EzoicCmpLink.swift references it, compiled only with EZOIC_INCLUDE_CMP.
   # Google Mobile Ads likewise creates the Meta adapter by class name only;
   # ios/EzoicMetaLink.swift references it, compiled only with
-  # EZOIC_INCLUDE_META. ios/EzoicInMobiLink.swift references Google's InMobi
-  # adapter the same way and needs no condition: InMobi is always included.
+  # EZOIC_INCLUDE_META. ios/EzoicInMobiLink.m references Google's InMobi
+  # adapter's class symbol (it has no public header) and needs no condition:
+  # InMobi is always included.
   # Set before install_modules_dependencies, which merges into this hash.
   conditions = []
   conditions << "EZOIC_INCLUDE_CMP" if include_cmp

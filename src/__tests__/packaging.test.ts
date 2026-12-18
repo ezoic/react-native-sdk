@@ -76,6 +76,26 @@ describe('package pins', () => {
     expect(cmp.ezoic.iosSdk.metaPodDependencies).toBeUndefined();
   });
 
+  // InMobi has no opt-out, so its adapter is an unconditional pod. Exact: the
+  // dist Package.swift pins googleads-mobile-ios-mediation-inmobi exactly (tag
+  // 11.5.000 = 11.5.0.0), and that adapter needs Google Mobile Ads 13.3+.
+  it("pins Google's InMobi adapter exactly with Google Mobile Ads 13.3 or later", () => {
+    const { podDependencies, metaPodDependencies } = ads.ezoic.iosSdk;
+    expect(podDependencies.GoogleMobileAdsMediationInMobi).toMatch(
+      /^\d+\.\d+\.\d+\.\d+$/
+    );
+    expect(metaPodDependencies).not.toHaveProperty(
+      'GoogleMobileAdsMediationInMobi'
+    );
+    const gma = /^~> (\d+)\.(\d+)$/.exec(
+      podDependencies['Google-Mobile-Ads-SDK']
+    );
+    expect(gma).not.toBeNull();
+    expect(Number(gma![1])).toBe(13);
+    expect(Number(gma![2])).toBeGreaterThanOrEqual(3);
+    expect(cmp.ezoic.iosSdk.podDependencies).toBeUndefined();
+  });
+
   it('pins the same native Android SDK release in both packages', () => {
     const version = (gradle: string, artifact: string) =>
       new RegExp(`"com\\.ezoic\\.sdk:${artifact}:([^"]+)"`).exec(gradle)?.[1];

@@ -14,7 +14,9 @@
 # is in the app exactly when expected: always with the CMP package, and with
 # the ads package alone unless EZOIC_SMOKE_INCLUDE_CMP=false. It also checks
 # that Google's Meta Audience Network adapter is in the app exactly when
-# expected: with the ads package unless EZOIC_SMOKE_INCLUDE_META=false.
+# expected: with the ads package unless EZOIC_SMOKE_INCLUDE_META=false, and
+# that Google's InMobi adapter is in the app whenever the ads package is (it
+# has no opt-out).
 #
 # Environment:
 #   EZOIC_IOS_SDK_ZIP_DIR=<dir>   passed to scripts/fetch-ios-sdk.js while packing
@@ -76,6 +78,9 @@ esac
 # Meta comes with the ads package only.
 expect_meta=false
 if [ "$variant" != cmp ] && [ "$include_meta_flag" = true ]; then expect_meta=true; fi
+# InMobi comes with the ads package, always.
+expect_inmobi=false
+if [ "$variant" != cmp ]; then expect_inmobi=true; fi
 
 log "Packing ($variant)"
 rm -rf "$pkgs" && mkdir -p "$pkgs"
@@ -186,9 +191,9 @@ GRADLE
   (cd android && ./gradlew --quiet assembleDebug)
   log "Android: Ezoic dependencies of the app"
   (cd android && ./gradlew --quiet :app:dependencies --configuration debugRuntimeClasspath) |
-    grep -E 'ezoic|mediation:facebook' || true
-  log "Android: EzoicCmp and Meta adapter class definitions in the APK"
-  local apk dex dexdump count=0 meta=0 descriptors
+    grep -E 'ezoic|mediation:(facebook|inmobi)' || true
+  log "Android: EzoicCmp, Meta and InMobi adapter class definitions in the APK"
+  local apk dex dexdump count=0 meta=0 inmobi=0 descriptors
   apk="$(ls android/app/build/outputs/apk/debug/*.apk | head -1)"
   dexdump="$(ls -d "${ANDROID_HOME:?set ANDROID_HOME}"/build-tools/*/ | tail -1)dexdump"
   dex="$(mktemp -d)"
@@ -197,9 +202,15 @@ GRADLE
     descriptors="$("$dexdump" "$f" 2>/dev/null | grep "Class descriptor  : " || true)"
     count=$((count + $(grep -c "'Lcom/ezoic/ads/sdk/privacy/cmp/EzoicCmp;'" <<< "$descriptors" || true)))
     meta=$((meta + $(grep -c "'Lcom/google/ads/mediation/facebook/FacebookMediationAdapter;'" <<< "$descriptors" || true)))
+    inmobi=$((inmobi + $(grep -c "'Lcom/google/ads/mediation/inmobi/InMobiMediationAdapter;'" <<< "$descriptors" || true)))
   done
   rm -rf "$dex"
-  echo "$apk: EzoicCmp $count, FacebookMediationAdapter $meta"
+  echo "$apk: EzoicCmp $count, FacebookMediationAdapter $meta, InMobiMediationAdapter $inmobi"
+  if [ "$expect_inmobi" = true ]; then
+    [ "$inmobi" -eq 1 ] || fail "expected one InMobiMediationAdapter class in the APK, found $inmobi"
+  else
+    [ "$inmobi" -eq 0 ] || fail "the APK has $inmobi InMobiMediationAdapter classes without the ads package"
+  fi
   if [ "$expect_meta" = true ]; then
     [ "$meta" -eq 1 ] || fail "expected one FacebookMediationAdapter class in the APK, found $meta"
   else
@@ -279,6 +290,25 @@ build_ios() {
     [ "$fb_framework" -eq 0 ] || fail "Meta excluded, but FBAudienceNetwork.framework is in the app"
     [ "$meta_pod" -eq 0 ] || fail "Meta excluded, but Podfile.lock has GoogleMobileAdsMediationFacebook"
   fi
+  # InMobi the same way, always with the ads package. InMobiSDK is a dynamic
+  # framework in the app.
+  local inmobi inmobi_refs inmobi_framework
+  inmobi="$(nm -U "$binary" | grep -c ' _OBJC_CLASS_\$_GADMediationAdapterInMobi$' || true)"
+  inmobi_refs=0
+  if [ -f "$pod_binary" ]; then
+    inmobi_refs="$(nm -u "$pod_binary" | grep -c '_OBJC_CLASS_\$_GADMediationAdapterInMobi$' || true)"
+  fi
+  inmobi_framework="$(find "$products/EzoicSmoke.app" -type d -name 'InMobiSDK.framework' | wc -l | tr -d ' ')"
+  echo "GADMediationAdapterInMobi class definitions in the app binary: $inmobi"
+  echo "GADMediationAdapterInMobi references in the EzoicReactNativeSdk pod: $inmobi_refs"
+  echo "InMobiSDK.framework in the app: $inmobi_framework"
+  if [ "$expect_inmobi" = true ]; then
+    [ "$inmobi" -eq 1 ] || fail "expected GADMediationAdapterInMobi in the app binary, found $inmobi"
+    [ "$inmobi_refs" -ge 1 ] || fail "the EzoicReactNativeSdk pod does not reference GADMediationAdapterInMobi"
+    [ "$inmobi_framework" -eq 1 ] || fail "expected InMobiSDK.framework in the app, found $inmobi_framework"
+  else
+    [ "$inmobi" -eq 0 ] || fail "the app binary defines GADMediationAdapterInMobi without the ads package"
+  fi
 }
 
 for platform in $platforms; do
@@ -288,4 +318,4 @@ for platform in $platforms; do
     *) echo "unknown platform $platform" >&2; exit 2 ;;
   esac
 done
-log "Done: $variant, includeCmp=$include_cmp_flag, includeMeta=$include_meta_flag ($platforms)"
+log "Done: $variant, includeCmp=$include_cmp_flag, includeMeta=$include_meta_flag, InMobi expected=$expect_inmobi ($platforms)"

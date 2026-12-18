@@ -81,7 +81,9 @@ jobs:
   # GADMediationAdapterFacebook class in the app binary, which GMA creates by
   # name only; Android: FacebookMediationAdapter in the dex), and with
   # include-meta false (iOS: `"ezoic": { "includeMeta": false }`; Android: the
-  # README's Gradle exclude) it must not.
+  # README's Gradle exclude) it must not. Google's InMobi adapter has no
+  # opt-out: every job with the ads package must find GADMediationAdapterInMobi
+  # (iOS) / InMobiMediationAdapter (Android) in the app.
   smoke:
     name: smoke (${{ matrix.variant }}, ${{ matrix.platform }}, includeCmp=${{ matrix.include-cmp }}, includeMeta=${{ matrix.include-meta }})
     strategy:

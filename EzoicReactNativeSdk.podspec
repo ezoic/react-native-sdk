@@ -113,8 +113,9 @@ Pod::Spec.new do |s|
   # ios/EzoicCmpLink.swift references it, compiled only with EZOIC_INCLUDE_CMP.
   # Google Mobile Ads likewise creates the Meta adapter by class name only;
   # ios/EzoicMetaLink.swift references it, compiled only with
-  # EZOIC_INCLUDE_META. Set before install_modules_dependencies, which merges
-  # into this hash.
+  # EZOIC_INCLUDE_META. ios/EzoicInMobiLink.swift references Google's InMobi
+  # adapter the same way and needs no condition: InMobi is always included.
+  # Set before install_modules_dependencies, which merges into this hash.
   conditions = []
   conditions << "EZOIC_INCLUDE_CMP" if include_cmp
   conditions << "EZOIC_INCLUDE_META" if include_meta
@@ -145,6 +146,10 @@ Pod::Spec.new do |s|
 
   # Pins from package.json `ezoic.iosSdk.podDependencies`; they must match what
   # the bundled binary was built against (PrebidMobile's Swift ABI is exact).
+  # They include Google's InMobi mediation adapter
+  # (GoogleMobileAdsMediationInMobi, which brings the dynamic InMobiSDK), the
+  # version the dist Package.swift pins; every app gets it, and it needs Google
+  # Mobile Ads 13.3 or later.
   ios_sdk["podDependencies"].each do |name, requirement|
     s.dependency name, requirement
   end

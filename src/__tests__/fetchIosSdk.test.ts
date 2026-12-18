@@ -37,6 +37,9 @@ describe('fetch-ios-sdk', () => {
       'EzoicAdsSDKBinary',
       'EzoicCmpSDKBinary',
     ]);
+    expect(pins.podDependencies).toHaveProperty(
+      'GoogleMobileAdsMediationInMobi'
+    );
     expect(Object.keys(pins.metaPodDependencies)).toEqual([
       'GoogleMobileAdsMediationFacebook',
     ]);

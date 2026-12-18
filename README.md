@@ -16,24 +16,27 @@ package) and Android (`com.ezoic.sdk:ezoic-ads-sdk`, via Maven Central). It expo
 ## Installation
 
 ```sh
-npm install @ezoic/react-native-sdk@1.29.0
+npm install @ezoic/react-native-sdk@1.33.0
 ```
 
 ### iOS
 
 The native `EzoicAdsSDK` binary framework, the consent core it links
 (`EzoicConsentCore`) and the built-in CMP (`EzoicCmpSDK`) are bundled inside
-this npm package (`@ezoic/react-native-sdk` 1.29.0 bundles all three at
-1.29.0), so CocoaPods does not download an `EzoicAdsSDK` pod and the CocoaPods trunk going read-only
+this npm package (`@ezoic/react-native-sdk` 1.33.0 bundles all three at
+1.33.0), so CocoaPods does not download an `EzoicAdsSDK` pod and the CocoaPods trunk going read-only
 does not affect React Native apps. `pod install` still pulls its dependencies
 `PrebidMobile`, `Google-Mobile-Ads-SDK` and `AmazonPublisherServicesSDK` from
 CocoaPods as before, plus, from 1.29.0, Google's Meta adapter
 `GoogleMobileAdsMediationFacebook` (and `FBAudienceNetwork`) unless you
-[leave Meta out](#leaving-meta-out); no `Podfile` changes are needed when
-upgrading. If
-`pod install` reports that it could not find compatible versions for
-`AmazonPublisherServicesSDK` (your `Podfile.lock` still pins the previous
-version), run `pod update AmazonPublisherServicesSDK` once.
+[leave Meta out](#leaving-meta-out), and, from 1.33.0, Google's InMobi adapter
+`GoogleMobileAdsMediationInMobi` (and `InMobiSDK`; see
+[InMobi](#inmobi-gam-sdk-bidding)); no `Podfile` changes are needed when
+upgrading. From 1.33.0 the pod requires `Google-Mobile-Ads-SDK` 13.3 or later
+(`~> 13.3`). If `pod install` reports that it could not find compatible
+versions for `Google-Mobile-Ads-SDK` or `AmazonPublisherServicesSDK` (your
+`Podfile.lock` still pins an older version), run
+`pod update Google-Mobile-Ads-SDK AmazonPublisherServicesSDK` once.
 
 The framework depends on `PrebidMobile` (a Swift source pod). Consuming a
 binary Swift framework with Swift dependencies requires framework-based
@@ -62,8 +65,9 @@ and the SKAdNetwork IDs to `ios/<YourApp>/Info.plist`; see
 [docs.ezoic.com/skadnetworkids.xml](https://docs.ezoic.com/skadnetworkids.xml),
 not just Google's: Apple reads these only from the app's `Info.plist`, and
 buyers whose ID is missing (Amazon, InMobi, Meta, Magnite, PubMatic and other
-non-Google buyers) can't use SKAdNetwork attribution. From 1.29.0 that includes
-Meta's `v9wttpbfk9.skadnetwork` and `n38lu8286q.skadnetwork` (see
+non-Google buyers) can't use SKAdNetwork attribution. That includes InMobi's
+`wzmmz9fp6w.skadnetwork` (see [InMobi](#inmobi-gam-sdk-bidding)) and, from
+1.29.0, Meta's `v9wttpbfk9.skadnetwork` and `n38lu8286q.skadnetwork` (see
 [Meta Audience Network](#meta-audience-network-gam-sdk-bidding)). With
 `debugEnabled: true`, `initialize` logs a warning when `Info.plist` has no
 `SKAdNetworkItems`, is missing Google's `cstr6suwn9.skadnetwork`, InMobi's
@@ -72,11 +76,11 @@ uppercase letters (Apple ignores those).
 
 ### Android
 
-The package depends on `com.ezoic.sdk:ezoic-ads-sdk` 1.29.0 from Maven Central,
+The package depends on `com.ezoic.sdk:ezoic-ads-sdk` 1.32.0 from Maven Central,
 which brings in the consent core (`com.ezoic.sdk:ezoic-consent-core`), the
 Ezoic CMP (`com.ezoic.sdk:ezoic-cmp-sdk`, unless
 [removed](#removing-the-built-in-cmp)), Google Mobile Ads (`play-services-ads`) 25.5.0 and Google's
-InMobi and Meta mediation adapters (InMobi and
+InMobi and Meta mediation adapters ([InMobi](#inmobi-gam-sdk-bidding) and
 [Meta](#meta-audience-network-gam-sdk-bidding) bid in Google Ad Manager
 auctions; nothing to configure). The wrapper's Kotlin compiles against Google Mobile Ads 25.5.0, so
 the app's Kotlin Gradle plugin must be 2.2 or newer. React Native 0.87+
@@ -305,6 +309,21 @@ argument to clear it. It can be called before `initialize`.
 EzoicAds.setAppContent({ language: 'en', genre: 'News' });
 ```
 
+### Content URL
+
+Google Ad Manager requests carry a content URL, by default your site
+(`https://<domain>/`). `EzoicAds.setContentUrl(url)` (1.33.0) replaces it with
+the web page that matches what the current screen shows, so Google can match
+ads to the content. It stays until the next call; call it again on each screen
+that has its own page. `null` or no argument goes back to your site. The URL
+must be an absolute http(s) URL of at most 512 characters; anything else is
+dropped with a native warning and your site is sent. It can be called before
+`initialize`. An instream `load({ contentUrl })` value still wins for that ad.
+
+```tsx
+EzoicAds.setContentUrl('https://example.com/recipes/lasagna');
+```
+
 ## Meta Audience Network (GAM SDK Bidding)
 
 From 1.29.0 Meta Audience Network bids for your banner, interstitial, rewarded
@@ -317,14 +336,15 @@ Ad Manager impressions.
 
 - **What it adds:**
   - **Android:** `com.google.ads.mediation:facebook:6.21.0.3` (Meta Audience
-    Network SDK 6.21.0), which `com.ezoic.sdk:ezoic-ads-sdk` 1.29.0 brings in
-    transitively. A minified release APK grows by about 2.4 MB. The merged
+    Network SDK 6.21.0), which `com.ezoic.sdk:ezoic-ads-sdk` (1.29.0 and
+    later) brings in transitively. A minified release APK grows by about 2.4 MB. The merged
     manifest gains Meta's `com.facebook.ads.AudienceNetworkActivity`, its
     `AudienceNetworkContentProvider` and a `<queries>` entry for
     `com.facebook.katana`.
   - **iOS:** the pod depends on `GoogleMobileAdsMediationFacebook` 6.21.1.0
     (exactly; it brings `FBAudienceNetwork` 6.21.1 and needs
-    `Google-Mobile-Ads-SDK ~> 13.0`, which this package already requires).
+    `Google-Mobile-Ads-SDK ~> 13.0`, which this package's `~> 13.3`
+    satisfies).
     The adapter is static and links into your app: Google Mobile Ads creates
     it by class name only, so the pod references the class
     (`GADMediationAdapterFacebook`) to link it; no `-ObjC` is needed. The
@@ -393,6 +413,36 @@ exclude on (it reaches the app through this package's Gradle module), so the
 exclude applies to every configuration. To check, run
 `./gradlew :app:dependencies --configuration releaseRuntimeClasspath` in
 `android/`: `com.google.ads.mediation:facebook` must not be listed.
+
+## InMobi (GAM SDK Bidding)
+
+InMobi bids for your inventory in Ezoic's Google Ad Manager auctions (GAM SDK
+Bidding) through Google's InMobi mediation adapter: on Android since 1.21.0,
+on iOS from 1.33.0. There is nothing to configure: your app needs no InMobi
+account, placement IDs or code, because Ezoic maps InMobi's placements to your
+ad units in Google Ad Manager, and InMobi stays dormant until those mappings
+exist. InMobi's impressions report as Google Ad Manager impressions. InMobi is
+always included; unlike Meta there is no switch to leave it out.
+
+- **Android:** `com.ezoic.sdk:ezoic-ads-sdk` brings in
+  `com.google.ads.mediation:inmobi` transitively.
+- **iOS:** the pod depends on `GoogleMobileAdsMediationInMobi` 11.5.0.0
+  (exactly; it brings `InMobiSDK` 11.5.0 and needs `Google-Mobile-Ads-SDK`
+  13.3 or later, which this package now requires). The adapter is static and
+  links into your app: Google Mobile Ads creates it by class name only, so the
+  pod references the class (`GADMediationAdapterInMobi`) to link it; no
+  `-ObjC` is needed. `InMobiSDK` is a **dynamic framework**, which CocoaPods
+  embeds in the app (`Frameworks/InMobiSDK.framework`). If your app links the
+  pods only from a framework target and not from the app target, add
+  `InMobiSDK` to the app target so it is embedded. If your app adds Google's
+  InMobi adapter or `InMobiSDK` itself, use the same versions.
+- **SKAdNetwork (iOS):** add InMobi's `wzmmz9fp6w.skadnetwork` to
+  `SKAdNetworkItems`. It is in
+  [docs.ezoic.com/skadnetworkids.xml](https://docs.ezoic.com/skadnetworkids.xml);
+  with `debugEnabled: true`, `initialize` warns when it is missing.
+- **Privacy:** nothing to do in your app. Google's adapter passes the
+  child-directed setting (`subjectToCOPPA`) to InMobi, and InMobi reads the
+  stored TCF and GPP consent strings.
 
 ## Privacy & consent
 
@@ -704,6 +754,7 @@ an unlabelled pageview.
 - `EzoicAds.resetConsent()` → `void`
 - `EzoicAds.isBuiltInCmpIncluded()` → `Promise<boolean>` (1.24.0)
 - `EzoicAds.setAppContent({ language?, genre? }?)` → `void` (1.22.2)
+- `EzoicAds.setContentUrl(url?)` → `void` (1.33.0, see [Content URL](#content-url))
 - `EzoicErrorCode.consentRequired` = `5001`
 - `EzoicErrorCode.loadInProgress` = `3007` (native only: the ad views drop it, see [Changes in 1.28.0](#changes-in-1280))
 - `<EzoicBannerView adUnitIdentifier size style collapseOnNoFill onSizeChange onLoad onError onImpression onClick onOpen onClose />` (`adUnitIdentifier`: `string | number`)
@@ -714,6 +765,41 @@ an unlabelled pageview.
   - `.getNextAdTagUrl()` → `Promise<string | null>`
   - `.reportImpression({ revenueUsd? })` → `Promise<void>`
   - `.destroy()` → `Promise<void>`
+
+## Changes in 1.33.0
+
+- Native SDK: Android 1.32.0, iOS 1.33.0. Both packages are 1.33.0 and bundle
+  the iOS 1.33.0 frameworks. This is the first release of this package since
+  1.29.0, so it brings the native changes of 1.30.0 to 1.33.0 as well.
+- **InMobi bids on iOS** in Ezoic's Google Ad Manager auctions (GAM SDK
+  Bidding) through Google's InMobi mediation adapter, as it already does on
+  Android. Nothing to configure, and it stays dormant until Ezoic's Google Ad
+  Manager has InMobi mappings for your ad units. See
+  [InMobi](#inmobi-gam-sdk-bidding).
+  - The pod depends on `GoogleMobileAdsMediationInMobi` 11.5.0.0 (`InMobiSDK`
+    11.5.0) and links the adapter; `pod install` fetches them. There is no
+    opt-out.
+  - **Google Mobile Ads iOS 13.3 or later is required** (was 13.0), because
+    the adapter needs it. If `pod install` can't resolve, run
+    `pod update Google-Mobile-Ads-SDK`.
+  - `InMobiSDK` is a dynamic framework that CocoaPods embeds in the app. An
+    app that links the pods only from a framework target must add `InMobiSDK`
+    to its app target.
+  - Add InMobi's SKAdNetwork ID `wzmmz9fp6w.skadnetwork` to `Info.plist` if
+    it is not there yet.
+- **New `EzoicAds.setContentUrl(url)`** sets the page URL sent with Google Ad
+  Manager requests for the current screen. See [Content URL](#content-url).
+- Google Ad Manager requests now carry a publisher-provided ID (PPID) and a
+  content URL (your site, `https://<domain>/`, unless you set one). The PPID
+  is a hash of the SDK's per-install id and the domain id; the advertising id
+  is never used. It is withheld under COPPA, for a known child, after a US
+  opt-out, for non-personalized ads, and whenever the region or the consent
+  data can't be read.
+- A banner whose request gets no ad asks again instead of staying empty: up
+  to 3 more times, after 1×, 2× and 4× the refresh interval, and only while
+  the banner is on screen.
+- Price-floor steps always end with the zero-floor step, so a request is no
+  longer dropped before its last try.
 
 ## Changes in 1.29.0
 

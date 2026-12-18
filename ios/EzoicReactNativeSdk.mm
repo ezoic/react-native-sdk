@@ -116,6 +116,10 @@ static NSString *const kEzoicInterstitialEvent = @"EzoicInterstitialAdEvent";
   [_impl setAppContent:language genre:genre];
 }
 
+- (void)setContentUrl:(NSString *_Nullable)url {
+  [_impl setContentUrl:url];
+}
+
 - (void)loadRewardedAd:(NSString *)adUnitIdentifier
                resolve:(RCTPromiseResolveBlock)resolve
                 reject:(RCTPromiseRejectBlock)reject {

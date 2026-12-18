@@ -211,6 +211,18 @@ export const EzoicAds = {
       content?.genre ?? null
     );
   },
+  /**
+   * Sets the content URL sent on Google Ad Manager requests: the web page that
+   * matches what the current screen shows, so Google can match ads to the
+   * content. It stays until the next call; call it again on each screen that
+   * has its own page. `null`, an empty string or no argument goes back to the
+   * default, your site (`https://<domain>/`). The URL must be an absolute
+   * http(s) URL of at most 512 characters; anything else is dropped with a
+   * native warning. Safe to call before `initialize`.
+   */
+  setContentUrl(url?: string | null): void {
+    NativeEzoicAds.setContentUrl(url ?? null);
+  },
 };
 
 export interface EzoicBannerError {

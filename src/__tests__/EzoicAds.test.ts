@@ -25,6 +25,7 @@ jest.mock('../NativeEzoicAds', () => ({
     isConsentRequired: jest.fn(),
     isPrivacyOptionsRequired: jest.fn(),
     setAppContent: jest.fn(),
+    setContentUrl: jest.fn(),
     resetConsent: jest.fn(),
     isBuiltInCmpIncluded: jest.fn(),
   },
@@ -47,6 +48,7 @@ const privacyOptionsMock = NativeEzoicAds.isPrivacyOptionsRequired as jest.Mock<
   () => Promise<unknown>
 >;
 const appContentMock = NativeEzoicAds.setAppContent as jest.Mock;
+const contentUrlMock = NativeEzoicAds.setContentUrl as jest.Mock;
 const resetMock = NativeEzoicAds.resetConsent as jest.Mock;
 const builtInCmpMock = NativeEzoicAds.isBuiltInCmpIncluded as jest.Mock<
   () => Promise<boolean>
@@ -303,6 +305,23 @@ describe('EzoicAds.setAppContent', () => {
   ])('clears with %s', (_label, content) => {
     EzoicAds.setAppContent(content);
     expect(appContentMock).toHaveBeenCalledWith(null, null);
+  });
+});
+
+describe('EzoicAds.setContentUrl', () => {
+  it('forwards the URL', () => {
+    EzoicAds.setContentUrl('https://example.com/articles/1');
+    expect(contentUrlMock).toHaveBeenCalledWith(
+      'https://example.com/articles/1'
+    );
+  });
+
+  it.each([
+    ['no argument', undefined],
+    ['null', null],
+  ])('resets with %s', (_label, url) => {
+    EzoicAds.setContentUrl(url);
+    expect(contentUrlMock).toHaveBeenCalledWith(null);
   });
 });
 

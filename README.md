@@ -16,15 +16,15 @@ package) and Android (`com.ezoic.sdk:ezoic-ads-sdk`, via Maven Central). It expo
 ## Installation
 
 ```sh
-npm install @ezoic/react-native-sdk@1.29.0
+npm install @ezoic/react-native-sdk@1.33.1
 ```
 
 ### iOS
 
 The native `EzoicAdsSDK` binary framework, the consent core it links
 (`EzoicConsentCore`) and the built-in CMP (`EzoicCmpSDK`) are bundled inside
-this npm package (`@ezoic/react-native-sdk` 1.29.0 bundles all three at
-1.29.0), so CocoaPods does not download an `EzoicAdsSDK` pod and the CocoaPods trunk going read-only
+this npm package (`@ezoic/react-native-sdk` 1.33.1 bundles all three at
+1.33.1), so CocoaPods does not download an `EzoicAdsSDK` pod and the CocoaPods trunk going read-only
 does not affect React Native apps. `pod install` still pulls its dependencies
 `PrebidMobile`, `Google-Mobile-Ads-SDK` and `AmazonPublisherServicesSDK` from
 CocoaPods as before, plus, from 1.29.0, Google's Meta adapter
@@ -72,7 +72,7 @@ uppercase letters (Apple ignores those).
 
 ### Android
 
-The package depends on `com.ezoic.sdk:ezoic-ads-sdk` 1.29.0 from Maven Central,
+The package depends on `com.ezoic.sdk:ezoic-ads-sdk` 1.33.1 from Maven Central,
 which brings in the consent core (`com.ezoic.sdk:ezoic-consent-core`), the
 Ezoic CMP (`com.ezoic.sdk:ezoic-cmp-sdk`, unless
 [removed](#removing-the-built-in-cmp)), Google Mobile Ads (`play-services-ads`) 25.5.0 and Google's
@@ -317,7 +317,7 @@ Ad Manager impressions.
 
 - **What it adds:**
   - **Android:** `com.google.ads.mediation:facebook:6.21.0.3` (Meta Audience
-    Network SDK 6.21.0), which `com.ezoic.sdk:ezoic-ads-sdk` 1.29.0 brings in
+    Network SDK 6.21.0), which `com.ezoic.sdk:ezoic-ads-sdk` 1.33.1 brings in
     transitively. A minified release APK grows by about 2.4 MB. The merged
     manifest gains Meta's `com.facebook.ads.AudienceNetworkActivity`, its
     `AudienceNetworkContentProvider` and a `<queries>` entry for
@@ -714,6 +714,28 @@ an unlabelled pageview.
   - `.getNextAdTagUrl()` → `Promise<string | null>`
   - `.reportImpression({ revenueUsd? })` → `Promise<void>`
   - `.destroy()` → `Promise<void>`
+
+## Changes in 1.33.1
+
+- Native SDK: Android 1.33.1, iOS 1.33.1. Both packages are 1.33.1 and bundle
+  the iOS 1.33.1 frameworks. This is the first release of this package since
+  1.29.0, so it brings the native changes of 1.30.0 to 1.33.0 as well.
+- A banner whose request gets no ad asks again instead of staying empty: up
+  to 3 more times, after 1×, 2× and 4× the refresh interval, and only while
+  the banner is on screen.
+- Google Ad Manager requests carry a publisher-provided ID (PPID) and a
+  content URL (your site, `https://<domain>/`). The PPID is a hash of the
+  SDK's per-install id and the domain id; the advertising id is never used.
+  It is withheld under COPPA, for a known child, after a US opt-out, for
+  non-personalized ads, and whenever the region or the consent data can't be
+  read.
+- Price-floor steps always end with the zero-floor step, so a request is no
+  longer dropped before its last try.
+- iOS: native 1.33.0 added InMobi through Google Ad Manager SDK Bidding for
+  Swift Package Manager apps. This package installs with CocoaPods, and its
+  pod does not include Google's InMobi adapter, so iOS apps built with it
+  don't get InMobi through SDK Bidding. Android already includes it.
+- No API changes; nothing to change in your app.
 
 ## Changes in 1.29.0
 

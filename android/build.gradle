@@ -116,7 +116,7 @@ dependencies {
   // (com.google.ads.mediation:facebook). An app leaves Meta out with a Gradle
   // exclude in its own android/app/build.gradle (README, "Leaving Meta out");
   // the includeMeta package.json flag is iOS only.
-  implementation("com.ezoic.sdk:ezoic-ads-sdk:1.33.1") {
+  implementation("com.ezoic.sdk:ezoic-ads-sdk:1.33.3") {
     if (!ezoicIncludeCmp) {
       exclude group: "com.ezoic.sdk", module: "ezoic-cmp-sdk"
     }

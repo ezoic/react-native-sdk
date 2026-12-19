@@ -16,15 +16,15 @@ package) and Android (`com.ezoic.sdk:ezoic-ads-sdk`, via Maven Central). It expo
 ## Installation
 
 ```sh
-npm install @ezoic/react-native-sdk@1.33.2
+npm install @ezoic/react-native-sdk@1.33.3
 ```
 
 ### iOS
 
 The native `EzoicAdsSDK` binary framework, the consent core it links
 (`EzoicConsentCore`) and the built-in CMP (`EzoicCmpSDK`) are bundled inside
-this npm package (`@ezoic/react-native-sdk` 1.33.2 bundles all three at
-1.33.1), so CocoaPods does not download an `EzoicAdsSDK` pod and the CocoaPods trunk going read-only
+this npm package (`@ezoic/react-native-sdk` 1.33.3 bundles all three at
+1.33.3), so CocoaPods does not download an `EzoicAdsSDK` pod and the CocoaPods trunk going read-only
 does not affect React Native apps. `pod install` still pulls its dependencies
 `PrebidMobile`, `Google-Mobile-Ads-SDK` and `AmazonPublisherServicesSDK` from
 CocoaPods as before, plus, from 1.29.0, Google's Meta adapter
@@ -76,7 +76,7 @@ uppercase letters (Apple ignores those).
 
 ### Android
 
-The package depends on `com.ezoic.sdk:ezoic-ads-sdk` 1.33.1 from Maven Central,
+The package depends on `com.ezoic.sdk:ezoic-ads-sdk` 1.33.3 from Maven Central,
 which brings in the consent core (`com.ezoic.sdk:ezoic-consent-core`), the
 Ezoic CMP (`com.ezoic.sdk:ezoic-cmp-sdk`, unless
 [removed](#removing-the-built-in-cmp)), Google Mobile Ads (`play-services-ads`) 25.5.0 and Google's
@@ -153,11 +153,13 @@ new one for the new values; `collapseOnNoFill` applies to the next load outcome
 without a reload. Keep the `size` string stable across renders (the component
 normalizes whitespace) so re-renders don't trigger reloads.
 
-Banners refresh automatically every 30 seconds, or at the interval Ezoic sets
-for the ad unit; you do not set a refresh timer in the app
-(`refreshIntervalSeconds` and `refreshMaxCount` are deprecated and ignored). The
-countdown only runs while at least half of the banner is on screen and the app
-is in the foreground.
+Banners refresh automatically once the current ad is at least 30 seconds old,
+or at the interval Ezoic sets for the ad unit, and at least half of the banner
+has been on screen continuously for one second. Hidden and background time
+counts toward the ad's age, but refresh waits until the app is in the foreground
+and the banner is visible, with no load in progress. You do not set a refresh
+timer in the app (`refreshIntervalSeconds` and `refreshMaxCount` are deprecated
+and ignored). Ezoic's refresh-off setting and refresh count limits still apply.
 
 ### Native ads
 
@@ -765,6 +767,24 @@ an unlabelled pageview.
   - `.getNextAdTagUrl()` → `Promise<string | null>`
   - `.reportImpression({ revenueUsd? })` → `Promise<void>`
   - `.destroy()` → `Promise<void>`
+
+## Changes in 1.33.3
+
+- Both packages are 1.33.3, use native Android SDK 1.33.3 and bundle the
+  iOS 1.33.3 frameworks.
+- Startup requests retry after 1, 2 and 4 seconds when the server cannot be
+  reached or returns a server error (5xx). A block or refusal is final. No
+  retry starts after 35 seconds; a server that never answers can hold the
+  request stage for about 55 seconds.
+- On iOS, a Prebid startup failure no longer blocks Google ads. On both
+  platforms, startup waits at most 5 seconds for Prebid and uses it once ready.
+- If Google Mobile Ads has not started after 35 seconds, `initialize`
+  rejects its promise. Your app can call it again to retry.
+- This also includes native 1.33.2: banners can refresh once their creative is
+  old enough (30 seconds by default) and they have been visible continuously
+  for one second. Hidden time counts toward age; refresh still requires the
+  banner to be visible and the app in the foreground.
+- No public API changes.
 
 ## Changes in 1.33.2
 

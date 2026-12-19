@@ -16,23 +16,23 @@ package) and Android (`com.ezoic.sdk:ezoic-ads-sdk`, via Maven Central). It expo
 ## Installation
 
 ```sh
-npm install @ezoic/react-native-sdk@1.33.0
+npm install @ezoic/react-native-sdk@1.33.1
 ```
 
 ### iOS
 
 The native `EzoicAdsSDK` binary framework, the consent core it links
 (`EzoicConsentCore`) and the built-in CMP (`EzoicCmpSDK`) are bundled inside
-this npm package (`@ezoic/react-native-sdk` 1.33.0 bundles all three at
-1.33.0), so CocoaPods does not download an `EzoicAdsSDK` pod and the CocoaPods trunk going read-only
+this npm package (`@ezoic/react-native-sdk` 1.33.1 bundles all three at
+1.33.1), so CocoaPods does not download an `EzoicAdsSDK` pod and the CocoaPods trunk going read-only
 does not affect React Native apps. `pod install` still pulls its dependencies
 `PrebidMobile`, `Google-Mobile-Ads-SDK` and `AmazonPublisherServicesSDK` from
 CocoaPods as before, plus, from 1.29.0, Google's Meta adapter
 `GoogleMobileAdsMediationFacebook` (and `FBAudienceNetwork`) unless you
-[leave Meta out](#leaving-meta-out), and, from 1.33.0, Google's InMobi adapter
+[leave Meta out](#leaving-meta-out), and, from 1.33.1, Google's InMobi adapter
 `GoogleMobileAdsMediationInMobi` (and `InMobiSDK`; see
 [InMobi](#inmobi-gam-sdk-bidding)); no `Podfile` changes are needed when
-upgrading. From 1.33.0 the pod requires `Google-Mobile-Ads-SDK` 13.3 or later
+upgrading. From 1.33.1 the pod requires `Google-Mobile-Ads-SDK` 13.3 or later
 (`~> 13.3`). If `pod install` reports that it could not find compatible
 versions for `Google-Mobile-Ads-SDK` or `AmazonPublisherServicesSDK` (your
 `Podfile.lock` still pins an older version), run
@@ -312,7 +312,7 @@ EzoicAds.setAppContent({ language: 'en', genre: 'News' });
 ### Content URL
 
 Google Ad Manager requests carry a content URL, by default your site
-(`https://<domain>/`). `EzoicAds.setContentUrl(url)` (1.33.0) replaces it with
+(`https://<domain>/`). `EzoicAds.setContentUrl(url)` (1.33.1) replaces it with
 the web page that matches what the current screen shows, so Google can match
 ads to the content. It stays until the next call; call it again on each screen
 that has its own page. `null` or no argument goes back to your site. The URL
@@ -418,7 +418,7 @@ exclude applies to every configuration. To check, run
 
 InMobi bids for your inventory in Ezoic's Google Ad Manager auctions (GAM SDK
 Bidding) through Google's InMobi mediation adapter: on Android since 1.21.0,
-on iOS from 1.33.0. There is nothing to configure: your app needs no InMobi
+on iOS from 1.33.1. There is nothing to configure: your app needs no InMobi
 account, placement IDs or code, because Ezoic maps InMobi's placements to your
 ad units in Google Ad Manager, and InMobi stays dormant until those mappings
 exist. InMobi's impressions report as Google Ad Manager impressions. InMobi is
@@ -754,7 +754,7 @@ an unlabelled pageview.
 - `EzoicAds.resetConsent()` → `void`
 - `EzoicAds.isBuiltInCmpIncluded()` → `Promise<boolean>` (1.24.0)
 - `EzoicAds.setAppContent({ language?, genre? }?)` → `void` (1.22.2)
-- `EzoicAds.setContentUrl(url?)` → `void` (1.33.0, see [Content URL](#content-url))
+- `EzoicAds.setContentUrl(url?)` → `void` (1.33.1, see [Content URL](#content-url))
 - `EzoicErrorCode.consentRequired` = `5001`
 - `EzoicErrorCode.loadInProgress` = `3007` (native only: the ad views drop it, see [Changes in 1.28.0](#changes-in-1280))
 - `<EzoicBannerView adUnitIdentifier size style collapseOnNoFill onSizeChange onLoad onError onImpression onClick onOpen onClose />` (`adUnitIdentifier`: `string | number`)
@@ -766,11 +766,16 @@ an unlabelled pageview.
   - `.reportImpression({ revenueUsd? })` → `Promise<void>`
   - `.destroy()` → `Promise<void>`
 
-## Changes in 1.33.0
+## Changes in 1.33.1
 
-- Native SDK: Android 1.32.0, iOS 1.33.0. Both packages are 1.33.0 and bundle
-  the iOS 1.33.0 frameworks. This is the first release of this package since
-  1.29.0, so it brings the native changes of 1.30.0 to 1.33.0 as well.
+- Native SDK: Android 1.32.0, iOS 1.33.1. Both packages are 1.33.1 and bundle
+  the iOS 1.33.1 frameworks. This is the first release of this package since
+  1.29.0, so it brings the native changes of 1.30.0 to 1.33.1 as well.
+  1.33.0 was not published: its iOS frameworks were built against Prebid
+  Mobile 3.5.0 while the pod installs `PrebidMobile` 3.4.1, so a CocoaPods app
+  failed to link (`Undefined symbol: dispatch thunk of
+  PrebidMobile.AdUnit.fetchDemand(completionBidInfo:)`). The iOS 1.33.1
+  frameworks are built against 3.4.1.
 - **InMobi bids on iOS** in Ezoic's Google Ad Manager auctions (GAM SDK
   Bidding) through Google's InMobi mediation adapter, as it already does on
   Android. Nothing to configure, and it stays dormant until Ezoic's Google Ad

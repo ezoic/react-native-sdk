@@ -62,6 +62,7 @@ export interface Spec extends TurboModule {
   resetConsent(): void;
   isBuiltInCmpIncluded(): Promise<boolean>;
   setAppContent(language: string | null, genre: string | null): void;
+  setContentUrl(url: string | null): void;
   loadRewardedAd(adUnitIdentifier: string): Promise<void>;
   showRewardedAd(
     adUnitIdentifier: string,

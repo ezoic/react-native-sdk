@@ -236,6 +236,10 @@ let ezoicLoadInProgressCode = 3007
     }
   }
 
+  @objc public func setContentUrl(_ url: String?) {
+    EzoicAds.shared.setContentUrl(url)
+  }
+
   /// Presents from the top-most view controller on main and always resolves
   /// with an outcome dictionary; with no view controller it resolves `failed(-1)`.
   private func presentConsent(

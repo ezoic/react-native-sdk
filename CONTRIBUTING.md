@@ -44,7 +44,9 @@ both ways on Android and iOS). The script also checks Google's Meta adapter
 (`GADMediationAdapterFacebook` in the iOS app binary, `FacebookMediationAdapter`
 in the APK) is in the app with the ads package; `EZOIC_SMOKE_INCLUDE_META=false`
 leaves Meta out (iOS: `"ezoic": { "includeMeta": false }`; Android: the
-README's Gradle exclude) and expects no adapter. For
+README's Gradle exclude) and expects no adapter. Google's InMobi adapter
+(`GADMediationAdapterInMobi` / `InMobiMediationAdapter`) has no opt-out and must
+be in every app with the ads package. For
 unreleased native builds, set `EZOIC_IOS_SDK_ZIP_DIR` to a directory with the
 `-cocoapods` zips and their `.sha256` files, and `EZOIC_SMOKE_MAVEN_LOCAL=1` to
 resolve Android artifacts from the local Maven repository.

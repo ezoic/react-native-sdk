@@ -231,3 +231,35 @@ describe('@ezoic/react-native-sdk and Meta Audience Network', () => {
     );
   });
 });
+
+// InMobi: Google Mobile Ads creates Google's InMobi adapter by class name only
+// and the `-cocoapods` ads binary never links it. InMobi has no opt-out, so the
+// pod always depends on the adapter pod and always references its class (ios/EzoicInMobiLink.m).
+describe('@ezoic/react-native-sdk and InMobi', () => {
+  it('references the adapter class unconditionally, so a static link keeps it', () => {
+    // Google's adapter has no public header for the class, so the reference is
+    // to its Objective-C class symbol, from Objective-C.
+    const link = read('ios', 'EzoicInMobiLink.m');
+    expect(link).not.toMatch(/^#if/m);
+    expect(link).toContain(
+      '__asm(\n    "_OBJC_CLASS_$_GADMediationAdapterInMobi")'
+    );
+    expect(link).toMatch(
+      /const void \*EzoicInMobiAdapterClass\(void\) \{\n\s+return &ezoic_gad_mediation_adapter_inmobi;/
+    );
+    // The module, which React Native always links, calls it outside any #if.
+    const init = read('ios', 'EzoicReactNativeSdk.mm').match(
+      /- \(instancetype\)init \{([\s\S]*?)\n\}/
+    )?.[1];
+    expect(init).toBeDefined();
+    expect(init).not.toMatch(/^\s*#if/m);
+    expect(init).toMatch(/^\s+\(void\)EzoicInMobiAdapterClass\(\);$/m);
+  });
+
+  it('adds the InMobi adapter pod regardless of the Meta flag', () => {
+    const podspec = read('EzoicReactNativeSdk.podspec');
+    expect(podspec).toMatch(
+      /\n {2}ios_sdk\["podDependencies"\]\.each do \|name, requirement\|\n\s+s\.dependency name, requirement\n {2}end/
+    );
+  });
+});

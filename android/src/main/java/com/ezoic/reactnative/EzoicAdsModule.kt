@@ -188,6 +188,10 @@ class EzoicAdsModule(reactContext: ReactApplicationContext) :
     EzoicAds.instance.setAppContent(language, genre)
   }
 
+  override fun setContentUrl(url: String?) {
+    EzoicAds.instance.setContentUrl(url)
+  }
+
   /**
    * Presents from the foreground Activity on the UI thread and always resolves
    * with an outcome map; with no Activity it resolves `failed(-1)`.

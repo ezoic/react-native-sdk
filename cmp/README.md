@@ -37,7 +37,7 @@ cd ios && pod install
 - **Android:** the package depends on `com.ezoic.sdk:ezoic-cmp-sdk` from Maven
   Central (which brings in `com.ezoic.sdk:ezoic-consent-core`).
 
-Android uses `ezoic-cmp-sdk` 1.32.0 and iOS bundles `EzoicCmpSDK` and
+Android uses `ezoic-cmp-sdk` 1.33.1 and iOS bundles `EzoicCmpSDK` and
 `EzoicConsentCore` 1.33.1 in `@ezoic/react-native-cmp-sdk` 1.33.1.
 
 If your app also installs `@ezoic/react-native-sdk` (not recommended, see

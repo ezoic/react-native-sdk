@@ -76,7 +76,7 @@ uppercase letters (Apple ignores those).
 
 ### Android
 
-The package depends on `com.ezoic.sdk:ezoic-ads-sdk` 1.32.0 from Maven Central,
+The package depends on `com.ezoic.sdk:ezoic-ads-sdk` 1.33.1 from Maven Central,
 which brings in the consent core (`com.ezoic.sdk:ezoic-consent-core`), the
 Ezoic CMP (`com.ezoic.sdk:ezoic-cmp-sdk`, unless
 [removed](#removing-the-built-in-cmp)), Google Mobile Ads (`play-services-ads`) 25.5.0 and Google's
@@ -768,7 +768,7 @@ an unlabelled pageview.
 
 ## Changes in 1.33.1
 
-- Native SDK: Android 1.32.0, iOS 1.33.1. Both packages are 1.33.1 and bundle
+- Native SDK 1.33.1 on both platforms. Both packages are 1.33.1 and bundle
   the iOS 1.33.1 frameworks. This is the first release of this package since
   1.29.0, so it brings the native changes of 1.30.0 to 1.33.1 as well.
   1.33.0 was not published: its iOS frameworks were built against Prebid

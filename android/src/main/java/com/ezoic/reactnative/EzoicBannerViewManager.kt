@@ -1,9 +1,7 @@
 package com.ezoic.reactnative
 
 import android.content.Context
-import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.WritableMap
@@ -12,7 +10,6 @@ import com.facebook.react.uimanager.SimpleViewManager
 import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.uimanager.annotations.ReactProp
 import com.facebook.react.uimanager.events.RCTEventEmitter
-import com.facebook.react.views.view.ReactViewGroup
 import com.ezoic.ads.sdk.adunits.EzoicBannerView
 import com.ezoic.ads.sdk.adunits.EzoicBannerViewListener
 import com.ezoic.ads.sdk.core.EzoicError
@@ -91,7 +88,6 @@ class EzoicBannerViewManager(private val ctx: ReactApplicationContext) :
   @ReactProp(name = "autoHeight", defaultBoolean = false)
   fun setAutoHeight(view: BannerContainer, value: Boolean) {
     view.autoHeight = value
-    view.applyHeightLimit()
   }
 
   // Fabric sets every prop for the mount transaction before this runs, so the
@@ -145,10 +141,7 @@ class EzoicBannerViewManager(private val ctx: ReactApplicationContext) :
       }
     }
     view.banner = banner
-    view.removeAllViews()
-    view.addView(banner)
-    // A lazy load starts only once the banner is laid out.
-    view.layoutNow()
+    view.showAd(banner)
     val sizes = view.size.split(",").map { it.trim() }.filter { it.isNotEmpty() }
     // The native SDK never adds automatic sizes to a list, not even a list of one.
     when (sizes.size) {
@@ -209,15 +202,7 @@ class EzoicBannerViewManager(private val ctx: ReactApplicationContext) :
     )
   }
 
-  /**
-   * Container for the native banner. RN lays out only Yoga-managed views; the
-   * native [EzoicBannerView] is added from native code, so when JS changes the
-   * Yoga box height (collapse to 0 / restore after a fill) the child must be
-   * re-measured against the new bounds. Overriding [requestLayout] to post a
-   * manual measure(EXACTLY)+layout of the current bounds is the same fix used
-   * by [EzoicOutstreamAdViewManager] and [EzoicNativeAdViewManager].
-   */
-  class BannerContainer(context: Context) : FrameLayout(context) {
+  class BannerContainer(context: Context) : AdContainer(context) {
     var adUnitId: Int = 0
     var rawAdUnitId: String = ""
     var size: String = ""
@@ -226,59 +211,7 @@ class EzoicBannerViewManager(private val ctx: ReactApplicationContext) :
     var collapseOnNoFill: Boolean = true
     var lazyLoadEnabled: Boolean = true
     var automaticSizesEnabled: Boolean = true
-    var autoHeight: Boolean = false
     var banner: EzoicBannerView? = null
-
-    private val measureAndLayout = Runnable {
-      layoutNow()
-      // The native lazy load checks visibility before a draw, and this layout
-      // runs outside the frame's own pass, so ask for another frame.
-      invalidate()
-    }
-
-    fun layoutNow() {
-      measure(
-        View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-        View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
-      )
-      layout(left, top, right, bottom)
-    }
-
-    override fun requestLayout() {
-      super.requestLayout()
-      post(measureAndLayout)
-    }
-
-    // Attaching clears Android's laid-out flag and RN doesn't lay the view out
-    // again when a list re-attaches a clipped row, so do it here.
-    override fun onAttachedToWindow() {
-      super.onAttachedToWindow()
-      applyHeightLimit()
-      requestLayout()
-    }
-
-    /**
-     * The native SDK offers only sizes that fit the measured height, except in
-     * `WRAP_CONTENT` views. With [autoHeight] the box has the height of the last
-     * creative, so one short ad would keep every refresh that short. RN ignores
-     * layout params. Its views are `WRAP_CONTENT`, but a list that clips rows
-     * re-adds them with 0x0 params, so restore those above this view too.
-     */
-    fun applyHeightLimit() {
-      val height = if (autoHeight) LayoutParams.WRAP_CONTENT else LayoutParams.MATCH_PARENT
-      if (layoutParams?.height != height) {
-        layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, height)
-      }
-      if (!autoHeight) return
-      var ancestor = parent as? View
-      while (ancestor != null) {
-        val params = ancestor.layoutParams
-        if (ancestor.parent is ReactViewGroup && params != null && params.width == 0 && params.height == 0) {
-          ancestor.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
-        }
-        ancestor = ancestor.parent as? View
-      }
-    }
   }
 
   companion object {

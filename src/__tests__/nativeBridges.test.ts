@@ -293,16 +293,21 @@ describe('banner and outstream loads', () => {
   });
 
   it.each(['EzoicBannerViewManager.kt', 'EzoicOutstreamAdViewManager.kt'])(
-    '%s lays the ad view out before loading and after a re-attach',
+    '%s lays the ad view out in the shared container before loading',
     (file) => {
-      const source = kotlin(file);
-      expect(source).toMatch(/view\.layoutNow\(\)[\s\S]*?\.loadAd\(\)/);
-      expect(source).toMatch(
-        /layoutNow\(\)\n(\s*\/\/[^\n]*\n)*\s*invalidate\(\)/
-      );
-      expect(source).toMatch(
-        /override fun onAttachedToWindow\(\) \{[^}]*requestLayout\(\)/
-      );
+      expect(kotlin(file)).toMatch(/: AdContainer\(context\)/);
+      expect(kotlin(file)).toMatch(/view\.showAd\(\w+\)[\s\S]*?\.loadAd\(\)/);
     }
   );
+
+  it('lays Android ad views out before a load and after a re-attach', () => {
+    const source = kotlin('AdContainer.kt');
+    expect(source).toMatch(/fun showAd\([\s\S]*?\n {4}layoutNow\(\)\n {2}\}/);
+    expect(source).toMatch(
+      /layoutNow\(\)\n(\s*\/\/[^\n]*\n)*\s*invalidate\(\)/
+    );
+    expect(source).toMatch(
+      /override fun onAttachedToWindow\(\) \{[^}]*requestLayout\(\)/
+    );
+  });
 });

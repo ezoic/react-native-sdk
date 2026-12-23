@@ -24,7 +24,7 @@ npm install @ezoic/react-native-sdk@1.35.0
 The native `EzoicAdsSDK` binary framework, the consent core it links
 (`EzoicConsentCore`) and the built-in CMP (`EzoicCmpSDK`) are bundled inside
 this npm package (`@ezoic/react-native-sdk` 1.35.0 bundles all three at
-1.35.0), so CocoaPods does not download an `EzoicAdsSDK` pod and the CocoaPods trunk going read-only
+1.35.1), so CocoaPods does not download an `EzoicAdsSDK` pod and the CocoaPods trunk going read-only
 does not affect React Native apps. `pod install` still pulls its dependencies
 `PrebidMobile`, `Google-Mobile-Ads-SDK` and `AmazonPublisherServicesSDK` from
 CocoaPods as before, plus, from 1.29.0, Google's Meta adapter
@@ -801,7 +801,7 @@ an unlabelled pageview.
 ## Changes in 1.35.0
 
 - Both packages are 1.35.0, use native Android SDK 1.35.0 and bundle the
-  iOS 1.35.0 frameworks. There was no 1.34.0 of these packages, so this also
+  iOS 1.35.1 frameworks. There was no 1.34.0 of these packages, so this also
   brings the native 1.34.0 changes.
 - **Banners load lazily.** A banner waits until it is visible and close to the
   screen. **If your app shows the banner only after `onLoad`, set the new
@@ -813,10 +813,7 @@ an unlabelled pageview.
 - Banners request only sizes that fit their measured width, and their height
   when `style` sets one. If none fits, the load fails with `onError`.
 - A banner without a `height` in `style` still takes the height of the ad it
-  shows. On Android a short ad does not limit the size of the next one.
-  **Known issue on iOS:** after a smaller ad fills, refreshes of that banner
-  only request sizes up to that ad's height. To avoid it, use a single `size`
-  with `automaticSizesEnabled={false}`.
+  shows. A short ad does not limit the size of the next one.
 - **Outstream** players are measured from the view, up to 640x360. A view under
   300x169 fails with `onError`.
 - **InMobi** can bid through Google Ad Manager in every app where Ezoic has

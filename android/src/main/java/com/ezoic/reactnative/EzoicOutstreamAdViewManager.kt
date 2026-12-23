@@ -1,9 +1,7 @@
 package com.ezoic.reactnative
 
 import android.content.Context
-import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.WritableMap
@@ -136,8 +134,7 @@ class EzoicOutstreamAdViewManager(private val ctx: ReactApplicationContext) :
       }
     }
     view.ezoicOutstreamAd = outstreamAd
-    view.removeAllViews()
-    view.addView(outstreamAd)
+    view.showAd(outstreamAd)
     outstreamAd.loadAd()
   }
 
@@ -180,14 +177,7 @@ class EzoicOutstreamAdViewManager(private val ctx: ReactApplicationContext) :
     )
   }
 
-  /**
-   * Container for the native outstream view. RN lays out only Yoga-managed
-   * views; the native [EzoicOutstreamAdView] is added from native code and stays
-   * unmeasured (blank) unless we force a measure/layout pass. Overriding
-   * [requestLayout] to post a manual measure(EXACTLY)+layout of the current
-   * bounds is the proven fix (identical to [EzoicNativeAdViewManager]).
-   */
-  class OutstreamAdContainer(context: Context) : FrameLayout(context) {
+  class OutstreamAdContainer(context: Context) : AdContainer(context) {
     var adUnitId: Int = 0
     var rawAdUnitId: String = ""
     var loadStarted: Boolean = false
@@ -195,19 +185,6 @@ class EzoicOutstreamAdViewManager(private val ctx: ReactApplicationContext) :
     var loadGeneration: Int = 0
     var collapseOnNoFill: Boolean = true
     var ezoicOutstreamAd: EzoicOutstreamAdView? = null
-
-    private val measureAndLayout = Runnable {
-      measure(
-        View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-        View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
-      )
-      layout(left, top, right, bottom)
-    }
-
-    override fun requestLayout() {
-      super.requestLayout()
-      post(measureAndLayout)
-    }
   }
 
   companion object {

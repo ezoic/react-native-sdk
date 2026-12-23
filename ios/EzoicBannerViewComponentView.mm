@@ -54,6 +54,9 @@ using namespace facebook::react;
     [_host configureWithAdUnitIdentifier:adUnit size:size];
   }
   _host.collapseOnNoFill = newProps.collapseOnNoFill;
+  _host.lazyLoadEnabled = newProps.lazyLoadEnabled;
+  _host.automaticSizesEnabled = newProps.automaticSizesEnabled;
+  _host.autoHeight = newProps.autoHeight;
   [super updateProps:props oldProps:oldProps];
 }
 

@@ -1,9 +1,7 @@
 package com.ezoic.reactnative
 
 import android.content.Context
-import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.WritableMap
@@ -74,6 +72,24 @@ class EzoicBannerViewManager(private val ctx: ReactApplicationContext) :
     view.banner?.collapseOnNoFill = value
   }
 
+  // Read by the native view when a load starts, so both are set before loadAd.
+  @ReactProp(name = "lazyLoadEnabled", defaultBoolean = true)
+  fun setLazyLoadEnabled(view: BannerContainer, value: Boolean) {
+    view.lazyLoadEnabled = value
+    view.banner?.lazyLoadEnabled = value
+  }
+
+  @ReactProp(name = "automaticSizesEnabled", defaultBoolean = true)
+  fun setAutomaticSizesEnabled(view: BannerContainer, value: Boolean) {
+    view.automaticSizesEnabled = value
+    view.banner?.automaticSizesEnabled = value
+  }
+
+  @ReactProp(name = "autoHeight", defaultBoolean = false)
+  fun setAutoHeight(view: BannerContainer, value: Boolean) {
+    view.autoHeight = value
+  }
+
   // Fabric sets every prop for the mount transaction before this runs, so the
   // ad unit id and size are final here. `view.post` escapes the mount
   // transaction so the synchronous native-SDK failure path (uninitialized)
@@ -99,6 +115,8 @@ class EzoicBannerViewManager(private val ctx: ReactApplicationContext) :
     view.loadStarted = true
     val banner = EzoicBannerView(view.context, view.adUnitId)
     banner.collapseOnNoFill = view.collapseOnNoFill
+    banner.lazyLoadEnabled = view.lazyLoadEnabled
+    banner.automaticSizesEnabled = view.automaticSizesEnabled
     // Callbacks are guarded by banner identity: a banner replaced by a prop
     // change (resetForReload) must not emit for the container's new banner.
     banner.listener = object : EzoicBannerViewListener {
@@ -123,10 +141,14 @@ class EzoicBannerViewManager(private val ctx: ReactApplicationContext) :
       }
     }
     view.banner = banner
-    view.removeAllViews()
-    view.addView(banner)
+    view.showAd(banner)
     val sizes = view.size.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-    if (sizes.isEmpty()) banner.loadAd() else banner.loadAd(sizes)
+    // The native SDK never adds automatic sizes to a list, not even a list of one.
+    when (sizes.size) {
+      0 -> banner.loadAd()
+      1 -> banner.loadAd(sizes[0])
+      else -> banner.loadAd(sizes)
+    }
   }
 
   /** Destroys the current banner and clears the load guard so the next transaction reloads. */
@@ -180,35 +202,16 @@ class EzoicBannerViewManager(private val ctx: ReactApplicationContext) :
     )
   }
 
-  /**
-   * Container for the native banner. RN lays out only Yoga-managed views; the
-   * native [EzoicBannerView] is added from native code, so when JS changes the
-   * Yoga box height (collapse to 0 / restore after a fill) the child must be
-   * re-measured against the new bounds. Overriding [requestLayout] to post a
-   * manual measure(EXACTLY)+layout of the current bounds is the same fix used
-   * by [EzoicOutstreamAdViewManager] and [EzoicNativeAdViewManager].
-   */
-  class BannerContainer(context: Context) : FrameLayout(context) {
+  class BannerContainer(context: Context) : AdContainer(context) {
     var adUnitId: Int = 0
     var rawAdUnitId: String = ""
     var size: String = ""
     var loadStarted: Boolean = false
     var disposed: Boolean = false
     var collapseOnNoFill: Boolean = true
+    var lazyLoadEnabled: Boolean = true
+    var automaticSizesEnabled: Boolean = true
     var banner: EzoicBannerView? = null
-
-    private val measureAndLayout = Runnable {
-      measure(
-        View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-        View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
-      )
-      layout(left, top, right, bottom)
-    }
-
-    override fun requestLayout() {
-      super.requestLayout()
-      post(measureAndLayout)
-    }
   }
 
   companion object {

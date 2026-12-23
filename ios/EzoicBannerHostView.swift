@@ -11,6 +11,14 @@ import EzoicAdsSDKBinary
   func bannerDidDismissScreen()
 }
 
+/// The banner's superview. The native SDK offers only sizes that fit its
+/// superview's height, unless that height is 0. With `autoHeight` the host has the
+/// height of the last creative, so one short ad would keep every refresh that
+/// short; the slot is 0 tall then and must still pass touches to the banner.
+private final class BannerSlotView: UIView {
+  override func point(inside point: CGPoint, with event: UIEvent?) -> Bool { true }
+}
+
 /// Hosts one native `EzoicBannerView` for the Fabric component view. The host
 /// loads exactly once: a prop change or a recycled component view gets a fresh
 /// host (see `EzoicBannerViewComponentView.mm`), the same lifecycle as
@@ -21,6 +29,19 @@ import EzoicAdsSDKBinary
   @objc public var collapseOnNoFill: Bool = true {
     didSet { banner?.collapseOnNoFill = collapseOnNoFill }
   }
+  // Read by the native view when a load starts, so both are set before loadAd.
+  @objc public var lazyLoadEnabled: Bool = true {
+    didSet { banner?.lazyLoadEnabled = lazyLoadEnabled }
+  }
+  @objc public var automaticSizesEnabled: Bool = true {
+    didSet { banner?.automaticSizesEnabled = automaticSizesEnabled }
+  }
+  @objc public var autoHeight: Bool = false {
+    didSet { if autoHeight != oldValue { applySlotHeight() } }
+  }
+  private let slot = BannerSlotView()
+  private lazy var fullHeight = slot.heightAnchor.constraint(equalTo: heightAnchor)
+  private lazy var noHeight = slot.heightAnchor.constraint(equalToConstant: 0)
   private var banner: EzoicBannerView?
   private var adUnitId: Int = 0
   private var sizes: [String] = []
@@ -44,15 +65,36 @@ import EzoicAdsSDKBinary
 
     let view = EzoicBannerView(adUnitIdentifier: adUnitId)
     view.collapseOnNoFill = collapseOnNoFill
+    view.lazyLoadEnabled = lazyLoadEnabled
+    view.automaticSizesEnabled = automaticSizesEnabled
     view.delegate = self
+    slot.translatesAutoresizingMaskIntoConstraints = false
     view.translatesAutoresizingMaskIntoConstraints = false
-    addSubview(view)
+    addSubview(slot)
+    slot.addSubview(view)
     NSLayoutConstraint.activate([
-      view.centerXAnchor.constraint(equalTo: centerXAnchor),
-      view.centerYAnchor.constraint(equalTo: centerYAnchor),
+      slot.leadingAnchor.constraint(equalTo: leadingAnchor),
+      slot.trailingAnchor.constraint(equalTo: trailingAnchor),
+      slot.centerYAnchor.constraint(equalTo: centerYAnchor),
+      view.centerXAnchor.constraint(equalTo: slot.centerXAnchor),
+      view.centerYAnchor.constraint(equalTo: slot.centerYAnchor),
     ])
+    applySlotHeight()
+    // Without lazy loading the native view measures its superview right away.
+    layoutIfNeeded()
     banner = view
-    if sizes.isEmpty { view.loadAd() } else { view.loadAd(sizes: sizes) }
+    // The native SDK never adds automatic sizes to a list, not even a list of one.
+    switch sizes.count {
+    case 0: view.loadAd()
+    case 1: view.loadAd(size: sizes[0])
+    default: view.loadAd(sizes: sizes)
+    }
+  }
+
+  private func applySlotHeight() {
+    guard slot.superview != nil else { return }
+    (autoHeight ? fullHeight : noHeight).isActive = false
+    (autoHeight ? noHeight : fullHeight).isActive = true
   }
 
   // MARK: - EzoicBannerViewDelegate

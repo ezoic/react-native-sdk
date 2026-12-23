@@ -263,3 +263,51 @@ describe('@ezoic/react-native-sdk and InMobi', () => {
     );
   });
 });
+
+// Native 1.34.0 reads the loading options inside loadAd(), never adds automatic
+// sizes to a list, and on Android waits for a laid-out view and a draw.
+describe('banner and outstream loads', () => {
+  const kotlin = (file: string) =>
+    read('android', 'src', 'main', 'java', 'com', 'ezoic', 'reactnative', file);
+  const banners = [
+    { platform: 'Android', source: kotlin('EzoicBannerViewManager.kt') },
+    { platform: 'iOS', source: read('ios', 'EzoicBannerHostView.swift') },
+  ];
+
+  it.each(banners)(
+    'sets the loading options before loadAd ($platform)',
+    (b) => {
+      const load = b.source.indexOf('.loadAd()');
+      for (const option of ['lazyLoadEnabled', 'automaticSizesEnabled']) {
+        const set = b.source.search(
+          new RegExp(`(banner|view)\\.${option} = (view\\.)?${option}\\n`)
+        );
+        expect(set).toBeGreaterThan(-1);
+        expect(set).toBeLessThan(load);
+      }
+    }
+  );
+
+  it.each(banners)('does not load one size as a list ($platform)', (b) => {
+    expect(b.source).toMatch(/\.loadAd\((size: )?sizes\[0\]\)/);
+  });
+
+  it.each(['EzoicBannerViewManager.kt', 'EzoicOutstreamAdViewManager.kt'])(
+    '%s lays the ad view out in the shared container before loading',
+    (file) => {
+      expect(kotlin(file)).toMatch(/: AdContainer\(context\)/);
+      expect(kotlin(file)).toMatch(/view\.showAd\(\w+\)[\s\S]*?\.loadAd\(\)/);
+    }
+  );
+
+  it('lays Android ad views out before a load and after a re-attach', () => {
+    const source = kotlin('AdContainer.kt');
+    expect(source).toMatch(/fun showAd\([\s\S]*?\n {4}layoutNow\(\)\n {2}\}/);
+    expect(source).toMatch(
+      /layoutNow\(\)\n(\s*\/\/[^\n]*\n)*\s*invalidate\(\)/
+    );
+    expect(source).toMatch(
+      /override fun onAttachedToWindow\(\) \{[^}]*requestLayout\(\)/
+    );
+  });
+});

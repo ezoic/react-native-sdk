@@ -13,6 +13,13 @@ export interface NativeProps extends ViewProps {
   size?: string;
   // Collapse the native view when a load fails and no ad is displayed.
   collapseOnNoFill?: CodegenTypes.WithDefault<boolean, true>;
+  // Wait until the banner is on screen or close to it before loading.
+  lazyLoadEnabled?: CodegenTypes.WithDefault<boolean, true>;
+  // Let smaller standard sizes that fit compete for a single or default size.
+  automaticSizesEnabled?: CodegenTypes.WithDefault<boolean, true>;
+  // Internal: the view's height follows the creative (no `height` in `style`),
+  // so the native SDK must not take it as a limit on ad sizes.
+  autoHeight?: CodegenTypes.WithDefault<boolean, false>;
   // Deprecated and ignored by the native view (Ezoic sets banner refresh).
   // Kept so the generated native props do not change.
   refreshIntervalSeconds?: CodegenTypes.WithDefault<CodegenTypes.Int32, -1>;

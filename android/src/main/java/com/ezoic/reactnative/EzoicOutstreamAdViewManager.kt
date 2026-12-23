@@ -138,6 +138,8 @@ class EzoicOutstreamAdViewManager(private val ctx: ReactApplicationContext) :
     view.ezoicOutstreamAd = outstreamAd
     view.removeAllViews()
     view.addView(outstreamAd)
+    // The native load starts only once the ad view is laid out.
+    view.layoutNow()
     outstreamAd.loadAd()
   }
 
@@ -197,6 +199,13 @@ class EzoicOutstreamAdViewManager(private val ctx: ReactApplicationContext) :
     var ezoicOutstreamAd: EzoicOutstreamAdView? = null
 
     private val measureAndLayout = Runnable {
+      layoutNow()
+      // As in EzoicBannerViewManager: the native load waits for a draw after
+      // layout, and this layout runs outside the frame's own pass.
+      invalidate()
+    }
+
+    fun layoutNow() {
       measure(
         View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
         View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
@@ -207,6 +216,12 @@ class EzoicOutstreamAdViewManager(private val ctx: ReactApplicationContext) :
     override fun requestLayout() {
       super.requestLayout()
       post(measureAndLayout)
+    }
+
+    // As in EzoicBannerViewManager: attaching clears the laid-out flag.
+    override fun onAttachedToWindow() {
+      super.onAttachedToWindow()
+      requestLayout()
     }
   }
 

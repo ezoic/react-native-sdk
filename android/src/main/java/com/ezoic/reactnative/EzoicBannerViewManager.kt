@@ -12,6 +12,7 @@ import com.facebook.react.uimanager.SimpleViewManager
 import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.uimanager.annotations.ReactProp
 import com.facebook.react.uimanager.events.RCTEventEmitter
+import com.facebook.react.views.view.ReactViewGroup
 import com.ezoic.ads.sdk.adunits.EzoicBannerView
 import com.ezoic.ads.sdk.adunits.EzoicBannerViewListener
 import com.ezoic.ads.sdk.core.EzoicError
@@ -74,6 +75,25 @@ class EzoicBannerViewManager(private val ctx: ReactApplicationContext) :
     view.banner?.collapseOnNoFill = value
   }
 
+  // Read by the native view when a load starts, so both are set before loadAd.
+  @ReactProp(name = "lazyLoadEnabled", defaultBoolean = true)
+  fun setLazyLoadEnabled(view: BannerContainer, value: Boolean) {
+    view.lazyLoadEnabled = value
+    view.banner?.lazyLoadEnabled = value
+  }
+
+  @ReactProp(name = "automaticSizesEnabled", defaultBoolean = true)
+  fun setAutomaticSizesEnabled(view: BannerContainer, value: Boolean) {
+    view.automaticSizesEnabled = value
+    view.banner?.automaticSizesEnabled = value
+  }
+
+  @ReactProp(name = "autoHeight", defaultBoolean = false)
+  fun setAutoHeight(view: BannerContainer, value: Boolean) {
+    view.autoHeight = value
+    view.applyHeightLimit()
+  }
+
   // Fabric sets every prop for the mount transaction before this runs, so the
   // ad unit id and size are final here. `view.post` escapes the mount
   // transaction so the synchronous native-SDK failure path (uninitialized)
@@ -99,6 +119,8 @@ class EzoicBannerViewManager(private val ctx: ReactApplicationContext) :
     view.loadStarted = true
     val banner = EzoicBannerView(view.context, view.adUnitId)
     banner.collapseOnNoFill = view.collapseOnNoFill
+    banner.lazyLoadEnabled = view.lazyLoadEnabled
+    banner.automaticSizesEnabled = view.automaticSizesEnabled
     // Callbacks are guarded by banner identity: a banner replaced by a prop
     // change (resetForReload) must not emit for the container's new banner.
     banner.listener = object : EzoicBannerViewListener {
@@ -125,8 +147,15 @@ class EzoicBannerViewManager(private val ctx: ReactApplicationContext) :
     view.banner = banner
     view.removeAllViews()
     view.addView(banner)
+    // A lazy load starts only once the banner is laid out.
+    view.layoutNow()
     val sizes = view.size.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-    if (sizes.isEmpty()) banner.loadAd() else banner.loadAd(sizes)
+    // The native SDK never adds automatic sizes to a list, not even a list of one.
+    when (sizes.size) {
+      0 -> banner.loadAd()
+      1 -> banner.loadAd(sizes[0])
+      else -> banner.loadAd(sizes)
+    }
   }
 
   /** Destroys the current banner and clears the load guard so the next transaction reloads. */
@@ -195,9 +224,19 @@ class EzoicBannerViewManager(private val ctx: ReactApplicationContext) :
     var loadStarted: Boolean = false
     var disposed: Boolean = false
     var collapseOnNoFill: Boolean = true
+    var lazyLoadEnabled: Boolean = true
+    var automaticSizesEnabled: Boolean = true
+    var autoHeight: Boolean = false
     var banner: EzoicBannerView? = null
 
     private val measureAndLayout = Runnable {
+      layoutNow()
+      // The native lazy load checks visibility before a draw, and this layout
+      // runs outside the frame's own pass, so ask for another frame.
+      invalidate()
+    }
+
+    fun layoutNow() {
       measure(
         View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
         View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
@@ -208,6 +247,37 @@ class EzoicBannerViewManager(private val ctx: ReactApplicationContext) :
     override fun requestLayout() {
       super.requestLayout()
       post(measureAndLayout)
+    }
+
+    // Attaching clears Android's laid-out flag and RN doesn't lay the view out
+    // again when a list re-attaches a clipped row, so do it here.
+    override fun onAttachedToWindow() {
+      super.onAttachedToWindow()
+      applyHeightLimit()
+      requestLayout()
+    }
+
+    /**
+     * The native SDK offers only sizes that fit the measured height, except in
+     * `WRAP_CONTENT` views. With [autoHeight] the box has the height of the last
+     * creative, so one short ad would keep every refresh that short. RN ignores
+     * layout params. Its views are `WRAP_CONTENT`, but a list that clips rows
+     * re-adds them with 0x0 params, so restore those above this view too.
+     */
+    fun applyHeightLimit() {
+      val height = if (autoHeight) LayoutParams.WRAP_CONTENT else LayoutParams.MATCH_PARENT
+      if (layoutParams?.height != height) {
+        layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, height)
+      }
+      if (!autoHeight) return
+      var ancestor = parent as? View
+      while (ancestor != null) {
+        val params = ancestor.layoutParams
+        if (ancestor.parent is ReactViewGroup && params != null && params.width == 0 && params.height == 0) {
+          ancestor.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+        }
+        ancestor = ancestor.parent as? View
+      }
     }
   }
 

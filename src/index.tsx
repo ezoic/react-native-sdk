@@ -312,6 +312,17 @@ export interface EzoicBannerViewProps {
   style?: StyleProp<ViewStyle>;
   /** Collapse the view (height 0) when a load fails and no ad is displayed. Default `true`. */
   collapseOnNoFill?: boolean;
+  /**
+   * Wait to load until the banner is visible and at most 200 dp/pt above or
+   * below the screen. Default `true`. A hidden banner (`display: 'none'`,
+   * `opacity: 0`) never loads, so set `false` if you show it only after `onLoad`.
+   */
+  lazyLoadEnabled?: boolean;
+  /**
+   * Let smaller standard sizes that fit compete when `size` is a single size or
+   * omitted. Default `true`; a list is used as given. Read when a load starts.
+   */
+  automaticSizesEnabled?: boolean;
   /** @deprecated Ignored: Ezoic sets the banner refresh interval. */
   refreshIntervalSeconds?: number | null;
   /** @deprecated Ignored: Ezoic sets the banner refresh limit. */
@@ -332,6 +343,8 @@ export function EzoicBannerView(props: EzoicBannerViewProps) {
     size,
     style,
     collapseOnNoFill = true,
+    lazyLoadEnabled = true,
+    automaticSizesEnabled = true,
     onLoad,
     onError,
     onImpression,
@@ -357,6 +370,9 @@ export function EzoicBannerView(props: EzoicBannerViewProps) {
       adUnitIdentifier={id}
       size={normalizedSize}
       collapseOnNoFill={collapseOnNoFill}
+      lazyLoadEnabled={lazyLoadEnabled}
+      automaticSizesEnabled={automaticSizesEnabled}
+      autoHeight={!styleSetsHeight(style)}
       // Deprecated and ignored: Ezoic sets banner refresh.
       refreshIntervalSeconds={undefined}
       refreshMaxCount={undefined}
@@ -446,7 +462,8 @@ export interface EzoicOutstreamAdViewProps {
  * Renders an outstream video ad in an SDK-built player. Outstream video runs on
  * its own (not inside host video content), so the SDK owns the player and this
  * component only needs a size. Fills the bounds it is given by its RN style, so
- * size it with `style` (e.g. `{ width: '100%', height: 200 }`). While collapsed
+ * size it with `style` (e.g. `{ width: '100%', height: 200 }`); under 300x169 the
+ * load fails. While collapsed
  * after a no-fill (see `collapseOnNoFill`) the height is forced to 0.
  */
 export function EzoicOutstreamAdView(props: EzoicOutstreamAdViewProps) {

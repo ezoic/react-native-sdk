@@ -220,3 +220,30 @@ describe('EzoicBannerView loadInProgress (3007)', () => {
     expect(onError).toHaveBeenCalledWith({ message: 'no fill', code: 1 });
   });
 });
+
+describe('EzoicBannerView loading options', () => {
+  it('defaults to the native defaults and forwards an opt-out', () => {
+    let el = EzoicBannerView({ adUnitIdentifier: '1' });
+    expect(el.props.lazyLoadEnabled).toBe(true);
+    expect(el.props.automaticSizesEnabled).toBe(true);
+
+    el = EzoicBannerView({
+      adUnitIdentifier: '1',
+      lazyLoadEnabled: false,
+      automaticSizesEnabled: false,
+    });
+    expect(el.props.lazyLoadEnabled).toBe(false);
+    expect(el.props.automaticSizesEnabled).toBe(false);
+  });
+
+  it('tells native the height is not a limit only while it follows the ad', () => {
+    let el = EzoicBannerView({ adUnitIdentifier: '1', size: '300x250' });
+    el.props.onSizeChange({ nativeEvent: { width: 300, height: 50 } });
+    el = EzoicBannerView({ adUnitIdentifier: '1', size: '300x250' });
+    expect(el.props.style).toEqual([undefined, { height: 50 }]);
+    expect(el.props.autoHeight).toBe(true);
+
+    el = EzoicBannerView({ adUnitIdentifier: '1', style: { height: 100 } });
+    expect(el.props.autoHeight).toBe(false);
+  });
+});

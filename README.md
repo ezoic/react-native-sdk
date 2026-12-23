@@ -16,15 +16,15 @@ package) and Android (`com.ezoic.sdk:ezoic-ads-sdk`, via Maven Central). It expo
 ## Installation
 
 ```sh
-npm install @ezoic/react-native-sdk@1.33.3
+npm install @ezoic/react-native-sdk@1.35.0
 ```
 
 ### iOS
 
 The native `EzoicAdsSDK` binary framework, the consent core it links
 (`EzoicConsentCore`) and the built-in CMP (`EzoicCmpSDK`) are bundled inside
-this npm package (`@ezoic/react-native-sdk` 1.33.3 bundles all three at
-1.33.3), so CocoaPods does not download an `EzoicAdsSDK` pod and the CocoaPods trunk going read-only
+this npm package (`@ezoic/react-native-sdk` 1.35.0 bundles all three at
+1.35.0), so CocoaPods does not download an `EzoicAdsSDK` pod and the CocoaPods trunk going read-only
 does not affect React Native apps. `pod install` still pulls its dependencies
 `PrebidMobile`, `Google-Mobile-Ads-SDK` and `AmazonPublisherServicesSDK` from
 CocoaPods as before, plus, from 1.29.0, Google's Meta adapter
@@ -76,7 +76,7 @@ uppercase letters (Apple ignores those).
 
 ### Android
 
-The package depends on `com.ezoic.sdk:ezoic-ads-sdk` 1.33.3 from Maven Central,
+The package depends on `com.ezoic.sdk:ezoic-ads-sdk` 1.35.0 from Maven Central,
 which brings in the consent core (`com.ezoic.sdk:ezoic-consent-core`), the
 Ezoic CMP (`com.ezoic.sdk:ezoic-cmp-sdk`, unless
 [removed](#removing-the-built-in-cmp)), Google Mobile Ads (`play-services-ads`) 25.5.0 and Google's
@@ -152,6 +152,34 @@ The banner loads once the component mounts with all its props applied. Changing
 new one for the new values; `collapseOnNoFill` applies to the next load outcome
 without a reload. Keep the `size` string stable across renders (the component
 normalizes whitespace) so re-renders don't trigger reloads.
+
+**Lazy loading** (`lazyLoadEnabled`, default `true`, from 1.35.0): the banner
+waits to load until it is visible, at most 200 dp/pt above or below the screen,
+and the app is in the foreground. If your app hides the banner until `onLoad`
+(`display: 'none'`, `opacity: 0`, or a hidden parent), it never loads: there is
+no request and no callback. Show it before it loads, or set
+`lazyLoadEnabled={false}`:
+
+```tsx
+const [loaded, setLoaded] = useState(false);
+
+<EzoicBannerView
+  adUnitIdentifier="123456"
+  size="320x50"
+  lazyLoadEnabled={false}
+  style={{ opacity: loaded ? 1 : 0 }}
+  onLoad={() => setLoaded(true)}
+/>;
+```
+
+**Automatic sizes** (`automaticSizesEnabled`, default `true`, from 1.35.0): with
+a single `size`, or none, smaller standard sizes that fit inside it can fill
+too, so `size="300x250"` may show a 300x100 or 300x50 ad. A `size` list is used exactly as given. Set it to `false` to keep one
+size. In every case only sizes that fit the banner are requested: its width, and
+its height if you set one in `style`. If none fits, `onError` reports it, so
+don't give the banner a `style` smaller than the ad size you ask for.
+
+Both are read when a load starts; changing them does not reload the banner.
 
 Banners refresh automatically once the current ad is at least 30 seconds old,
 or at the interval Ezoic sets for the ad unit, and at least half of the banner
@@ -230,7 +258,9 @@ plus any extra padding or larger text.
 `EzoicOutstreamAdView` loads and renders a self-contained outstream video ad.
 Like the native ad it has no `size` prop — size it with `style` and the native
 view lays the player out inside those bounds. It is view-managed: mounting the
-component loads the ad, unmounting destroys it. Same `collapseOnNoFill`
+component loads the ad, unmounting destroys it. The player is 16:9, as large as
+fits, up to 640x360. From 1.35.0 a view under 300x169 fails with `onError`, so
+give it at least that `width` and `height`. Same `collapseOnNoFill`
 (default `true`) and `onSizeChange` props as the banner.
 
 ```tsx
@@ -759,7 +789,7 @@ an unlabelled pageview.
 - `EzoicAds.setContentUrl(url?)` → `void` (1.33.2, see [Content URL](#content-url))
 - `EzoicErrorCode.consentRequired` = `5001`
 - `EzoicErrorCode.loadInProgress` = `3007` (native only: the ad views drop it, see [Changes in 1.28.0](#changes-in-1280))
-- `<EzoicBannerView adUnitIdentifier size style collapseOnNoFill onSizeChange onLoad onError onImpression onClick onOpen onClose />` (`adUnitIdentifier`: `string | number`)
+- `<EzoicBannerView adUnitIdentifier size style collapseOnNoFill lazyLoadEnabled automaticSizesEnabled onSizeChange onLoad onError onImpression onClick onOpen onClose />` (`adUnitIdentifier`: `string | number`)
 - `<EzoicNativeAdView adUnitIdentifier onLoad onError onImpression onClick onOpen onClose />`
 - `<EzoicOutstreamAdView adUnitIdentifier collapseOnNoFill onSizeChange onLoad onError onImpression onClick onOpen onClose />`
 - `new EzoicInstreamAd(adUnitIdentifier)`
@@ -767,6 +797,43 @@ an unlabelled pageview.
   - `.getNextAdTagUrl()` → `Promise<string | null>`
   - `.reportImpression({ revenueUsd? })` → `Promise<void>`
   - `.destroy()` → `Promise<void>`
+
+## Changes in 1.35.0
+
+- Both packages are 1.35.0, use native Android SDK 1.35.0 and bundle the
+  iOS 1.35.0 frameworks. There was no 1.34.0 of these packages, so this also
+  brings the native 1.34.0 changes.
+- **Banners load lazily.** A banner waits until it is visible and close to the
+  screen. **If your app shows the banner only after `onLoad`, set the new
+  `lazyLoadEnabled={false}`**, or it never loads. See
+  [Lazy loading](#usage).
+- **Smaller sizes can fill.** With a single `size`, or none, smaller standard
+  sizes that fit can fill too. Set the new `automaticSizesEnabled={false}` to
+  keep one size. Lists are unchanged.
+- Banners request only sizes that fit their measured width, and their height
+  when `style` sets one. If none fits, the load fails with `onError`.
+- A banner without a `height` in `style` still takes the height of the ad it
+  shows. On Android a short ad does not limit the size of the next one.
+  **Known issue on iOS:** after a smaller ad fills, refreshes of that banner
+  only request sizes up to that ad's height. To avoid it, use a single `size`
+  with `automaticSizesEnabled={false}`.
+- **Outstream** players are measured from the view, up to 640x360. A view under
+  300x169 fails with `onError`.
+- **InMobi** can bid through Google Ad Manager in every app where Ezoic has
+  mapped its placements: the SDK starts InMobi itself when Google Mobile Ads
+  hasn't. It waits for the built-in CMP's consent decision; with your own CMP,
+  collect consent before `initialize`. Apps where that isn't active keep InMobi
+  bids through Ezoic's own auction.
+  - If your app runs InMobi with your own account, let it finish starting before
+    `EzoicAds.initialize`. InMobi accepts one account per app.
+- **iOS privacy:**
+  - Denied or restricted App Tracking Transparency (ATT) no longer sets or
+    clears a US opt-out, and the US notice and settings stay available. Existing
+    automatic opt-outs stay until the user changes them or you reset consent.
+  - Without ATT permission, including before the user is asked, the SDK
+    withholds the publisher-provided ID, uses a temporary device ID, requests
+    non-personalized ads, limits Meta's data use and skips Amazon. This also
+    applies with your own CMP.
 
 ## Changes in 1.33.3
 
